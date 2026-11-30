@@ -267,6 +267,8 @@ td.verdict { white-space: nowrap; }
 </header>
 
 <main id="main">
+<!-- One always-present live region; scripts write short status messages here. -->
+<div id="sr-status" class="visually-hidden" role="status" aria-live="polite"></div>
 <div class="shell">
 
   <section class="section" aria-labelledby="scenario-title" style="margin-top:40px;">
@@ -324,11 +326,11 @@ td.verdict { white-space: nowrap; }
       <p class="lock-sub">The marginal output of a worker is the extra Fluxurons that worker adds. You find it from the change in total Fluxurons produced. For example, worker 1 takes output from zero to five Fluxurons, so worker 1's marginal output is 5 − 0 = <strong>5</strong>.</p>
       <p class="lock-sub">Work out the marginal output of the other workers from the Fluxurons column. Diminishing marginal returns begin when a new worker adds fewer Fluxurons than the worker before. Which worker is the first to do that?</p>
       <div class="pick-row" id="pick-row" role="group" aria-label="Which worker first adds fewer Fluxurons than the worker before"></div>
-      <p class="lock-hint" id="dmr-hint" role="alert"></p>
+      <p class="lock-hint" id="dmr-hint"></p>
       <div class="btn-row">
-        <button type="button" class="primary-btn" id="dmr-btn">Check my answer</button>
+        <button type="button" class="primary-btn" id="dmr-btn" aria-describedby="dmr-hint">Check my answer</button>
       </div>
-      <div id="dmr-feedback" role="status" aria-live="polite" tabindex="-1"></div>
+      <div id="dmr-feedback" tabindex="-1"></div>
     </div>
 
     <div class="lock-card hidden" id="c-cost">
@@ -354,10 +356,10 @@ td.verdict { white-space: nowrap; }
       <div class="btn-row">
         <button type="button" class="reveal-btn" id="profit-btn">Show the Profit column</button>
       </div>
-      <div id="profit-feedback" role="status" aria-live="polite"></div>
+      <div id="profit-feedback" tabindex="-1"></div>
     </div>
 
-    <div class="callout hidden" id="pivot" role="status" aria-live="polite"></div>
+    <div class="callout hidden" id="pivot"></div>
   </section>
 
   <!-- STEP 2 -->
@@ -408,9 +410,9 @@ td.verdict { white-space: nowrap; }
       <p>Write your answer for each question, then select "Show answer" to check your thinking.</p>
     </div>
     <div id="questions"></div>
-    <div class="score-bar" id="score-bar" role="status">
+    <div class="score-bar" id="score-bar">
       <div>
-        <div class="score-num" id="score-num">5 of 5</div>
+        <div class="score-num" id="score-num"></div>
         <div class="score-meta">answers viewed</div>
       </div>
       <button type="button" class="reset-btn" id="reset-btn">
@@ -461,6 +463,17 @@ function fmtChange(x) { return (x < 0 ? '\u2212' : '+') + '$' + Math.abs(x); }
 function listJoin(a) { return a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1]; }
 function $(id) { return document.getElementById(id); }
 function focusEl(el) { if (el) { el.focus(); } }
+
+/* Status messages go to the always-present #sr-status region. Clearing first and setting after a
+   short delay makes screen readers announce repeated identical messages too, and lets any focus
+   move finish first. */
+let announceTimer = null;
+function announce(msg) {
+  const region = $('sr-status');
+  clearTimeout(announceTimer);
+  region.textContent = '';
+  announceTimer = setTimeout(function () { region.textContent = msg; }, 100);
+}
 
 $('price-big').textContent = '$' + PRICE;
 $('rev-price').textContent = PRICE;
@@ -528,7 +541,11 @@ function pickWorker(w) {
 }
 
 function checkDmr() {
-  if (picked === null) { $('dmr-hint').textContent = 'Pick a worker first.'; return; }
+  if (picked === null) {
+    $('dmr-hint').textContent = 'Pick a worker first.';
+    announce('Pick a worker first.');
+    return;
+  }
   dmrChecked = true;
   for (let i = 1; i <= 6; i++) $('pick-' + i).disabled = true;
   $('dmr-btn').disabled = true;
@@ -566,7 +583,9 @@ function checkDmr() {
     '<p class="chip-note">Total Fluxurons keep rising under diminishing marginal returns. Each new worker adds fewer Fluxurons than the worker before.</p>';
 
   $('c-cost').classList.remove('hidden');
-  focusEl($('cost-btn'));
+  // Focus the feedback itself so it is read in full; the next step follows it in tab order.
+  focusEl($('dmr-feedback'));
+  announce(''); // clear any earlier "Pick a worker first." from the live region
 }
 
 function revealCost() {
@@ -575,6 +594,7 @@ function revealCost() {
   renderRecord();
   $('c-rev').classList.remove('hidden');
   focusEl($('rev-btn'));
+  announce('Total cost column added to the production record.');
 }
 
 function revealRev() {
@@ -583,6 +603,7 @@ function revealRev() {
   renderRecord();
   $('c-profit').classList.remove('hidden');
   focusEl($('profit-ans'));
+  announce('Total revenue column added to the production record.');
 }
 
 function revealProfit() {
@@ -601,7 +622,8 @@ function revealProfit() {
 
   $('step2').classList.remove('hidden');
   renderDecision();
-  focusEl($('step2-title'));
+  // Focus the profit feedback first so it is not skipped; the pivot note and Step 2 follow it.
+  focusEl($('profit-feedback'));
 }
 
 /* ---------- Step 2: one hire at a time ---------- */
@@ -627,7 +649,8 @@ function renderDecision() {
       '<button type="button" class="reveal-btn" id="dec-yes">Yes, produce this set</button>' +
       '<button type="button" class="reveal-btn" id="dec-no">No, skip this set</button>' +
     '</div>' +
-    '<div id="dec-feedback" role="status" aria-live="polite"></div>';
+    '<div id="dec-feedback" tabindex="-1"></div>' +
+    '<div id="dec-next-row"></div>';
 
   $('dec-yes').addEventListener('click', function () { decide(true); });
   $('dec-no').addEventListener('click', function () { decide(false); });
@@ -651,12 +674,13 @@ function decide(hire) {
     html += 'Each of these Fluxurons sells for $' + PRICE + ' but costs $' + m.mc + ' to make, so each one loses $' + each + '. Across the set of ' + plural(m.dq, 'Fluxuron', 'Fluxurons') + ', profit changes by ' + fmtChange(m.dprofit) + '. Extra revenue ($' + m.dtr + ') falls short of extra cost ($' + m.dtc + '), even though output goes up.';
   }
   html += '</div>';
-  html += '<div class="btn-row" style="margin-top:14px;"><button type="button" class="primary-btn" id="dec-next">' + (decisionIndex === marg.length - 1 ? 'See the pattern' : 'Next worker') + '</button></div>';
   $('dec-feedback').innerHTML = html;
+  $('dec-next-row').innerHTML = '<div class="btn-row" style="margin-top:14px;"><button type="button" class="primary-btn" id="dec-next">' + (decisionIndex === marg.length - 1 ? 'See the pattern' : 'Next worker') + '</button></div>';
   $('dec-next').addEventListener('click', nextDecision);
 
   addMargRow(m);
-  focusEl($('dec-next'));
+  // Focus the feedback so it is read in full; the Next button follows it in tab order.
+  focusEl($('dec-feedback'));
 }
 
 function addMargRow(m) {
@@ -770,15 +794,16 @@ function buildQuestions() {
   container.innerHTML = '';
   revealed = {};
   $('score-bar').classList.remove('visible');
+  $('score-num').textContent = '';
 
   questions.forEach(function (q, i) {
     const card = document.createElement('div');
     card.className = 'q-card';
     card.id = 'qcard-' + i;
     card.innerHTML =
-      '<h3>' + q.num + '</h3>' +
-      '<p class="q-text">' + q.text + '</p>' +
-      '<textarea placeholder="Write your answer here\u2026" aria-label="' + q.num + ' response" id="ta-' + i + '"></textarea>' +
+      '<h3 id="qh-' + i + '">' + q.num + '</h3>' +
+      '<p class="q-text" id="qt-' + i + '">' + q.text + '</p>' +
+      '<textarea placeholder="Write your answer here\u2026" aria-labelledby="qh-' + i + ' qt-' + i + '" id="ta-' + i + '"></textarea>' +
       '<div class="btn-row">' +
         '<button type="button" class="reveal-btn" id="btn-' + i + '">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
@@ -807,6 +832,7 @@ function reveal(i) {
   if (Object.keys(revealed).length === questions.length) {
     $('score-bar').classList.add('visible');
     $('score-num').textContent = questions.length + ' of ' + questions.length;
+    announce('All ' + questions.length + ' answers viewed. A Start over button is below.');
   }
 }
 

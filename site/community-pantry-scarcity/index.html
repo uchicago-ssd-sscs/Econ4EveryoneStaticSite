@@ -164,8 +164,13 @@
   textarea:focus { border-color: var(--lake); box-shadow: 0 0 0 3px rgba(0,115,150,0.3); }
   textarea:disabled { background: var(--light-greystone); color: var(--black); }
 
-  .lock-hint { font-size: 12.5px; font-weight: 700; color: var(--maroon); margin: -4px 0 10px; display: none; }
-  .lock-hint.show { display: block; }
+  .lock-hint { font-size: 12.5px; font-weight: 700; color: var(--maroon); margin: -4px 0 10px; display: block; }
+  .lock-hint:empty { margin: 0; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  [tabindex="-1"]:focus, .table-wrap:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
   .btn-row { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
@@ -256,6 +261,7 @@
     background: var(--white); border: 3px solid var(--maroon);
     box-shadow: 0 1px 4px rgba(0,0,0,0.25); cursor: pointer;
   }
+  input[type="range"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 6px; }
   input[type="range"]:disabled { opacity: 0.55; cursor: default; }
   input[type="range"]:disabled::-webkit-slider-thumb { cursor: default; }
 
@@ -399,7 +405,7 @@
   .ledger .worse strong { color: var(--maroon); }
 
   /* Comparison table */
-  .table-wrap { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; margin-bottom: 10px; }
+  .table-wrap { position: relative; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; margin-bottom: 10px; }
   table.cmp { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 680px; }
   table.cmp th { padding: 8px 8px; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--black); border-bottom: 1px solid var(--greystone); background: var(--light-greystone); }
   table.cmp th.grp { border-bottom: 1px solid var(--greystone); color: var(--maroon); font-size: 12px; }
@@ -408,6 +414,8 @@
   table.cmp td:first-child { font-weight: 700; }
   table.cmp tr:last-child td { border-bottom: none; }
   table.cmp td.best { background: var(--light-goldenrod); font-weight: 700; color: var(--black); }
+  table.cmp tbody th { padding: 9px 8px 9px 12px; text-align: left; font-size: 12.5px; font-weight: 700; background: none; border-bottom: 1px solid var(--light-greystone); }
+  table.cmp tr:last-child th { border-bottom: none; }
   table.cmp tr.sep td { background: var(--light-greystone); font-size: 11.5px; color: var(--black); text-align: left; padding-left: 12px; }
   .badge-inline { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 10px; margin-left: 6px; background: var(--maroon); color: var(--white); }
 
@@ -462,7 +470,8 @@
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
   }
-  .opt-btn:hover:not(:disabled) { background: var(--light-greystone); border-color: var(--maroon); }
+  .opt-btn:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--light-greystone); border-color: var(--maroon); }
+  .opt-btn[aria-disabled="true"] { cursor: default; }
   .opt-btn.wrong { background: var(--white); border-color: var(--maroon); color: var(--maroon); opacity: 1; text-decoration: line-through; }
   .opt-btn.right { background: var(--white); border: 2px solid var(--lake); color: var(--dark-lake); font-weight: 700; }
   .opt-btn.right::before { content: "\2713\00a0"; }
@@ -601,7 +610,7 @@
       <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg>
       Economics: Scarcity and Choice
     </div>
-    <h1>The Community Pantry</h1>
+    <h1 id="page-title" tabindex="-1">The Community Pantry</h1>
     <p class="subtitle">The rent just went up. Whose budget absorbs it?</p>
   </div>
 
@@ -638,13 +647,13 @@
     <h3>Before going forward, make a prediction</h3>
     <p class="lock-sub">Trade-offs are about what you give up. Say what you think the director gives up in each option, and what you think makes this choice hard.</p>
     <label class="field-label" for="p-a">What does she give up under Option A?</label>
-    <textarea id="p-a" placeholder="Under Option A, she gives up..."></textarea>
+    <textarea id="p-a" placeholder="Under Option A, she gives up..." aria-describedby="predict-hint"></textarea>
     <label class="field-label" for="p-b">What does she give up under Option B?</label>
-    <textarea id="p-b" placeholder="Under Option B, she gives up..."></textarea>
+    <textarea id="p-b" placeholder="Under Option B, she gives up..." aria-describedby="predict-hint"></textarea>
     <label class="field-label" for="p-hard">What might make this trade-off harder than a choice like how to spend your own free time?</label>
-    <textarea id="p-hard" placeholder="I think this is harder because..."></textarea>
-    <p class="lock-hint" id="predict-hint">Add at least a short answer to each of the three prompts before locking in.</p>
-    <div class="locked-summary" id="predict-summary"></div>
+    <textarea id="p-hard" placeholder="I think this is harder because..." aria-describedby="predict-hint"></textarea>
+    <p class="lock-hint" id="predict-hint" role="status" aria-live="polite"></p>
+    <div class="locked-summary" id="predict-summary" tabindex="-1"></div>
     <div class="btn-row">
       <button class="primary-btn" id="predict-btn" onclick="lockPrediction()">Lock in my prediction</button>
     </div>
@@ -721,17 +730,17 @@
       <h3>Lock in the director's plan</h3>
       <p class="lock-sub">Settle on the plan you would actually recommend. There is no answer key for this one, so tell us whose well-being weighed most with you, and why.</p>
       <span class="field-label" id="pri-label">Whose well-being weighed most in your plan?</span>
-      <div class="chip-row" id="chip-row" role="group" aria-labelledby="pri-label">
+      <div class="chip-row" id="chip-row" role="group" aria-labelledby="pri-label" aria-describedby="plan-hint">
         <button class="chip" data-pri="clients" aria-pressed="false">Client families</button>
         <button class="chip" data-pri="workers" aria-pressed="false">Paid workers</button>
         <button class="chip" data-pri="stability" aria-pressed="false">The pantry's long-term stability</button>
         <button class="chip" data-pri="balance" aria-pressed="false">I tried to balance everyone</button>
       </div>
       <label class="field-label" for="reasoning">Explain your plan in a sentence or two.</label>
-      <textarea id="reasoning" placeholder="I chose this plan because..."></textarea>
+      <textarea id="reasoning" placeholder="I chose this plan because..." aria-describedby="plan-hint"></textarea>
       <p class="lens-nudge" id="lens-nudge"></p>
-      <p class="lock-hint" id="plan-hint">Pick whose well-being weighed most and add a quick reason before locking in.</p>
-      <div class="locked-summary" id="plan-summary"></div>
+      <p class="lock-hint" id="plan-hint" role="status" aria-live="polite"></p>
+      <div class="locked-summary" id="plan-summary" tabindex="-1"></div>
       <div class="btn-row">
         <button class="primary-btn" id="plan-btn" onclick="lockPlan()">Lock in this plan</button>
       </div>
@@ -745,7 +754,7 @@
 
   <div id="q-section">
     <hr>
-    <p class="q-intro-head">Questions</p>
+    <p class="q-intro-head" id="q-head" tabindex="-1">Questions</p>
     <p class="q-intro-sub">Write your answer for each question, then click "Show answer" to check your thinking.</p>
     <div id="questions"></div>
     <div class="score-bar" id="score-bar">
@@ -759,6 +768,8 @@
       </button>
     </div>
   </div>
+
+  <p class="sr-only" id="sr-status" role="status" aria-live="polite"></p>
 
   <footer class="footer">
     <p class="credit-line-1">Economics for Everyone (E4E) at the University of Chicago. <em class="activity-name">Community Pantry Activity</em>.</p>
@@ -794,6 +805,14 @@ function fmt(n) {
 
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Clear, then set after a short delay so repeated messages are re-announced.
+function announce(el, text) {
+  if (typeof el === 'string') el = document.getElementById(el);
+  el.textContent = '';
+  clearTimeout(el._t);
+  el._t = setTimeout(function () { el.textContent = text; }, 100);
 }
 
 function model(a, b) {
@@ -929,15 +948,33 @@ function updateDisplay() {
     });
   });
   document.getElementById('lens-body').textContent = lensText(lens, m);
+
+  document.getElementById('slider-a').setAttribute('aria-valuetext', fmt(STEP * m.a) + ' a month moved to rent');
+  document.getElementById('slider-b').setAttribute('aria-valuetext', m.b + ' of 12 weekly paid shifts cut');
+}
+
+// Short screen-reader summary of the dashboard after a lever moves.
+function leverSummary(which) {
+  const m = model(plan.a, plan.b);
+  let gap;
+  if (m.gap > 0) gap = 'Monthly gap remaining ' + fmt(m.gap) + '.';
+  else if (m.gap === 0) gap = 'Gap closed on paper.';
+  else gap = 'You cut more than you needed to, ' + fmt(-m.gap) + ' monthly surplus.';
+  let wall = '';
+  if (which === 'a' && m.a === 5) wall = ' ' + document.getElementById('wall-a').textContent;
+  if (which === 'b' && m.b === 6) wall = ' ' + document.getElementById('wall-b').textContent;
+  return gap + ' Families served ' + m.families + ', box variety ' + m.variety + ', ' + m.workers + ' workers losing a shift.' + wall;
 }
 
 document.getElementById('slider-a').addEventListener('input', function (e) {
   plan.a = parseInt(e.target.value, 10);
   updateDisplay();
+  announce('sr-status', leverSummary('a'));
 });
 document.getElementById('slider-b').addEventListener('input', function (e) {
   plan.b = parseInt(e.target.value, 10);
   updateDisplay();
+  announce('sr-status', leverSummary('b'));
 });
 
 document.querySelectorAll('.lens-tab').forEach(function (btn) {
@@ -951,6 +988,7 @@ document.querySelectorAll('.lens-tab').forEach(function (btn) {
     });
     updateDisplay();
     updateLensProgress();
+    announce('sr-status', document.getElementById('lens-body').textContent + ' ' + document.getElementById('lens-progress').textContent);
   });
 });
 
@@ -962,7 +1000,7 @@ document.querySelectorAll('.chip').forEach(function (btn) {
       c.classList.toggle('selected', on);
       c.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    document.getElementById('plan-hint').classList.remove('show');
+    announce('plan-hint', '');
   });
 });
 
@@ -974,11 +1012,15 @@ function lockPrediction() {
   const b = document.getElementById('p-b').value.trim();
   const h = document.getElementById('p-hard').value.trim();
   const hint = document.getElementById('predict-hint');
+  [['p-a', a], ['p-b', b], ['p-hard', h]].forEach(function (f) {
+    if (f[1].length < 8) document.getElementById(f[0]).setAttribute('aria-invalid', 'true');
+    else document.getElementById(f[0]).removeAttribute('aria-invalid');
+  });
   if (a.length < 8 || b.length < 8 || h.length < 8) {
-    hint.classList.add('show');
+    announce(hint, 'Add at least a short answer to each of the three prompts before locking in.');
     return;
   }
-  hint.classList.remove('show');
+  announce(hint, '');
   prediction = { a: a, b: b, hard: h };
   ['p-a', 'p-b', 'p-hard'].forEach(function (id) { document.getElementById(id).disabled = true; });
   document.getElementById('predict-btn').disabled = true;
@@ -988,6 +1030,7 @@ function lockPrediction() {
   document.getElementById('explorer').classList.add('show');
   updateDisplay();
   updateLensProgress();
+  s.focus();
 }
 
 function priorityName(p) {
@@ -997,11 +1040,13 @@ function priorityName(p) {
 function lockPlan() {
   const reasoning = document.getElementById('reasoning').value.trim();
   const hint = document.getElementById('plan-hint');
+  if (reasoning.length < 8) document.getElementById('reasoning').setAttribute('aria-invalid', 'true');
+  else document.getElementById('reasoning').removeAttribute('aria-invalid');
   if (!priority || reasoning.length < 8) {
-    hint.classList.add('show');
+    announce(hint, 'Pick whose well-being weighed most and add a quick reason before locking in.');
     return;
   }
-  hint.classList.remove('show');
+  announce(hint, '');
   locked = { a: plan.a, b: plan.b, priority: priority, reasoning: reasoning };
   updateLensProgress();
 
@@ -1017,6 +1062,7 @@ function lockPlan() {
   s.innerHTML = '<p><strong>Locked in:</strong> move ' + fmt(STEP * locked.a) + ' a month to rent and cut ' + locked.b + ' paid shift' + (locked.b === 1 ? '' : 's') + '. Most weight on ' + esc(priorityName(locked.priority)) + '.</p><p>"' + esc(locked.reasoning) + '"</p>';
 
   startFlow();
+  s.focus();
 }
 
 /* ------------------------------------------------------------------
@@ -1150,9 +1196,10 @@ function compareHTML() {
   PLANS.forEach(function (p, i) {
     const m = models[i];
     const yours = i === yoursIdx ? '<span class="badge-inline">Yours</span>' : '';
-    rows += '<tr><td>' + p.name + yours + '<br><span style="font-weight:400;font-size:11.5px;color:var(--text-muted)">' + fmt(STEP * p.a) + ' to rent, ' + p.b + ' shifts cut</span></td>';
+    rows += '<tr><th scope="row">' + p.name + yours + '<br><span style="font-weight:400;font-size:11.5px;color:var(--text-muted)">' + fmt(STEP * p.a) + ' to rent, ' + p.b + ' shifts cut</span></th>';
     COLS.forEach(function (col) {
-      rows += '<td class="' + (bestIdx[col.key] === i ? 'best' : '') + '">' + col.fmt(m) + '</td>';
+      const isBest = bestIdx[col.key] === i;
+      rows += '<td class="' + (isBest ? 'best' : '') + '">' + col.fmt(m) + (isBest ? '<span class="sr-only"> (best)</span>' : '') + '</td>';
     });
     rows += '</tr>';
   });
@@ -1160,7 +1207,7 @@ function compareHTML() {
   if (yoursIdx === -1) {
     const m = model(locked.a, locked.b);
     rows += '<tr class="sep"><td colspan="7">Your plan, for reference (not part of the shading)</td></tr>';
-    rows += '<tr><td>Your plan<span class="badge-inline">Yours</span><br><span style="font-weight:400;font-size:11.5px;color:var(--text-muted)">' + fmt(STEP * locked.a) + ' to rent, ' + locked.b + ' shifts cut</span></td>';
+    rows += '<tr><th scope="row">Your plan<span class="badge-inline">Yours</span><br><span style="font-weight:400;font-size:11.5px;color:var(--text-muted)">' + fmt(STEP * locked.a) + ' to rent, ' + locked.b + ' shifts cut</span></th>';
     COLS.forEach(function (col) { rows += '<td>' + col.fmt(m) + '</td>'; });
     rows += '</tr>';
   }
@@ -1170,9 +1217,9 @@ function compareHTML() {
 
   return '<div class="panel-title">Compare the plans</div>' +
     '<p class="panel-sub">These four plans all close the gap on paper. Shaded cells show the best plan on each measure.</p>' +
-    '<div class="table-wrap"><table class="cmp"><thead>' +
-    '<tr><th></th><th class="grp" colspan="2">Client families</th><th class="grp" colspan="2">Paid workers</th><th class="grp" colspan="2">The pantry</th></tr>' +
-    '<tr><th>Plan</th>' + COLS.map(function (c) { return '<th>' + c.head + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="table-wrap" tabindex="0" role="region" aria-label="Plan comparison table, scrolls sideways on narrow screens"><table class="cmp"><caption class="sr-only">Compare the plans. Cells marked best show the best plan on each measure.</caption><thead>' +
+    '<tr><th></th><th class="grp" colspan="2" scope="colgroup">Client families</th><th class="grp" colspan="2" scope="colgroup">Paid workers</th><th class="grp" colspan="2" scope="colgroup">The pantry</th></tr>' +
+    '<tr><th scope="col">Plan</th>' + COLS.map(function (c) { return '<th scope="col">' + c.head + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<div class="cmp-note">Look at the shading. <strong>No single plan is shaded in every column.</strong> The plans that protect the boxes win on the client measures. The plans that protect the workers win on the worker and budget measures. The numbers describe the trade-off. They do not settle it.</div>' +
     '<p class="panel-sub" style="margin-top:1.25rem;">Four people look at this same table and would pick different rows. Hear from each of them in turn.</p>' +
     '<div class="voice-grid" id="voice-grid"></div>';
@@ -1328,16 +1375,19 @@ function termCardHTML(i) {
 
 function showTermBatch() {
   const grid = document.getElementById('terms-grid');
+  let first = null;
   TERM_BATCHES[termBatch].forEach(function (i) {
     const card = document.createElement('div');
     card.className = 'def-card term-card';
     card.id = 'term-' + i;
     card.innerHTML = termCardHTML(i);
     grid.appendChild(card);
+    if (!first) first = card.querySelector('.def-title');
     card.querySelectorAll('.opt-btn').forEach(function (b) {
       b.addEventListener('click', function () { answerTerm(i, b); });
     });
   });
+  return first;
 }
 
 function answerTerm(i, btn) {
@@ -1345,19 +1395,26 @@ function answerTerm(i, btn) {
   const card = document.getElementById('term-' + i);
   const o = t.opts[parseInt(btn.getAttribute('data-o'), 10)];
   const fb = card.querySelector('.term-fb');
+  if (btn.getAttribute('aria-disabled') === 'true') return;
   if (!o.ok) {
-    btn.disabled = true;
+    btn.setAttribute('aria-disabled', 'true');
     btn.classList.add('wrong');
-    fb.textContent = o.fb;
+    btn.insertAdjacentHTML('beforeend', '<span class="sr-only"> (not quite)</span>');
+    announce(fb, o.fb);
     return;
   }
-  card.querySelectorAll('.opt-btn').forEach(function (b) { b.disabled = true; });
+  card.querySelectorAll('.opt-btn').forEach(function (b) { b.setAttribute('aria-disabled', 'true'); });
   btn.classList.add('right');
-  fb.textContent = 'Yes.';
+  btn.insertAdjacentHTML('beforeend', '<span class="sr-only"> (correct)</span>');
+  announce(fb, 'Yes.');
   fb.classList.add('good');
-  card.querySelector('.term-reveal').style.display = 'block';
+  const rev = card.querySelector('.term-reveal');
+  rev.style.display = 'block';
+  rev.setAttribute('tabindex', '-1');
   card.classList.add('done');
   checkTermBatch();
+  // Move to the definition that just appeared; the next Tab continues to the next card or the questions.
+  rev.focus();
 }
 
 function termBatchDone() {
@@ -1370,10 +1427,12 @@ function checkTermBatch() {
     const b = document.getElementById('advance-btn');
     b.disabled = false;
     b.textContent = 'Show the last three terms';
+    announce('sr-status', 'All four answered. The Show the last three terms button is now available.');
   } else {
     const bw = document.getElementById('flow-btn-wrap');
     if (bw) bw.style.display = 'none';
     document.getElementById('q-section').classList.add('show');
+    announce('sr-status', 'All terms answered. The questions are now available below.');
   }
 }
 
@@ -1432,17 +1491,28 @@ function advance() {
   const n = events.length;
   const advBtn = document.getElementById('advance-btn');
   if (advBtn && advBtn.disabled) return;
+  const shown = advanceStep(n, advBtn);
+  // Move focus to what was just added so it is read, then the user tabs on to the button.
+  if (shown) {
+    const target = shown.querySelector('.panel-title') || shown;
+    target.setAttribute('tabindex', '-1');
+    target.focus();
+  }
+}
+
+function advanceStep(n, advBtn) {
+  let shown = null;
   if (stage < n) {
     const e = events[stage];
-    addFlowItem('<div class="event-card"><div class="event-top"><span class="event-when">' + e.when + '</span><span class="event-who">' + e.who + '</span></div><h4>' + e.title + '</h4><p>' + e.text + '</p></div>');
+    shown = addFlowItem('<div class="event-card"><div class="event-top"><span class="event-when">' + e.when + '</span><span class="event-who">' + e.who + '</span></div><h4>' + e.title + '</h4><p>' + e.text + '</p></div>');
     stage++;
     setButtonLabel(stage < n ? 'Next event' : 'Look beneath the numbers');
   } else if (stage === n) {
-    addFlowItem(hiddenHTML(model(locked.a, locked.b)));
+    shown = addFlowItem(hiddenHTML(model(locked.a, locked.b)));
     stage++;
     setButtonLabel('Compare the plans');
   } else if (stage === n + 1) {
-    addFlowItem(compareHTML());
+    shown = addFlowItem(compareHTML());
     stage++;
     setButtonLabel('Hear from ' + VOICES[0].label);
   } else if (stage <= n + 1 + VOICES.length) {
@@ -1452,15 +1522,16 @@ function advance() {
     card.className = 'voice ' + v.cls;
     card.innerHTML = '<div class="who">' + v.who + '</div><div class="picks">' + v.picks + '</div>' + v.text;
     document.getElementById('voice-grid').appendChild(card);
+    shown = card;
     stage++;
     setButtonLabel(i + 1 < VOICES.length ? 'Hear from ' + VOICES[i + 1].label : 'Revisit your prediction');
   } else if (stage === n + 2 + VOICES.length) {
-    addFlowItem(revisitHTML());
+    shown = addFlowItem(revisitHTML());
     addFlowItem(closingHTML());
     stage++;
     setButtonLabel('Name what you just saw');
   } else if (stage === n + 3 + VOICES.length) {
-    addFlowItem(termsIntroHTML());
+    shown = addFlowItem(termsIntroHTML());
     termBatch = 0;
     showTermBatch();
     stage++;
@@ -1468,11 +1539,12 @@ function advance() {
     setButtonLabel('Answer all four to continue');
   } else if (stage === n + 4 + VOICES.length) {
     termBatch = 1;
-    showTermBatch();
+    shown = showTermBatch();
     stage++;
     advBtn.disabled = true;
     setButtonLabel('Answer all three to finish');
   }
+  return shown;
 }
 
 /* ------------------------------------------------------------------
@@ -1512,12 +1584,12 @@ function build() {
     card.className = 'q-card';
     card.id = 'qcard-' + i;
     card.innerHTML =
-      '<p class="q-num">' + q.num + '</p>' +
-      '<p class="q-text">' + q.text + '</p>' +
-      '<textarea placeholder="Write your answer here..." aria-label="' + q.num + ' response" id="ta-' + i + '"></textarea>' +
+      '<p class="q-num" id="qnum-' + i + '">' + q.num + '</p>' +
+      '<p class="q-text" id="qtext-' + i + '">' + q.text + '</p>' +
+      '<textarea placeholder="Write your answer here..." aria-labelledby="qnum-' + i + ' qtext-' + i + '" id="ta-' + i + '"></textarea>' +
       '<div class="btn-row"><button class="reveal-btn" id="btn-' + i + '" onclick="reveal(' + i + ')">' +
       '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> Show answer</button></div>' +
-      '<div class="answer-box" id="ans-' + i + '" style="display:none;"><div class="answer-label">Model answer</div>' +
+      '<div class="answer-box" id="ans-' + i + '" tabindex="-1" style="display:none;"><div class="answer-label">Model answer</div>' +
       q.answer.map(function (p) { return '<p>' + p + '</p>'; }).join('') + '</div>';
     container.appendChild(card);
   });
@@ -1531,9 +1603,11 @@ function reveal(i) {
   const btn = document.getElementById('btn-' + i);
   btn.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Answer shown';
   btn.disabled = true;
+  document.getElementById('ans-' + i).focus();
   if (Object.keys(revealed).length === questions.length) {
     document.getElementById('score-bar').classList.add('visible');
     document.getElementById('score-num').textContent = questions.length + ' / ' + questions.length;
+    announce('sr-status', 'All ' + questions.length + ' questions completed.');
   }
 }
 
@@ -1551,9 +1625,11 @@ function resetAll() {
     const el = document.getElementById(id);
     el.disabled = false;
     el.value = '';
+    el.removeAttribute('aria-invalid');
   });
   document.getElementById('predict-btn').disabled = false;
-  document.getElementById('predict-hint').classList.remove('show');
+  document.getElementById('predict-hint').textContent = '';
+  document.getElementById('sr-status').textContent = '';
   document.getElementById('predict-summary').classList.remove('show');
   document.getElementById('predict-summary').innerHTML = '';
   document.getElementById('explorer').classList.remove('show');
@@ -1567,7 +1643,7 @@ function resetAll() {
     t.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   document.getElementById('plan-btn').disabled = false;
-  document.getElementById('plan-hint').classList.remove('show');
+  document.getElementById('plan-hint').textContent = '';
   document.getElementById('plan-summary').classList.remove('show');
   document.getElementById('plan-summary').innerHTML = '';
 
@@ -1578,6 +1654,7 @@ function resetAll() {
   updateLensProgress();
   build();
   window.scrollTo && window.scrollTo(0, 0);
+  document.getElementById('page-title').focus({ preventScroll: true });
 }
 
 updateDisplay();

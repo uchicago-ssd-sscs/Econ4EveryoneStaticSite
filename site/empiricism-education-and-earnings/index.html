@@ -53,7 +53,7 @@
   }
 
   :focus-visible { outline: 3px solid var(--lake); outline-offset: 2px; }
-  h2:focus { outline: none; }
+  h2:focus:not(:focus-visible) { outline: none; }
 
   em { font-style: italic; }
   strong { font-weight: 700; }
@@ -335,8 +335,9 @@
     line-height: 1.5;
   }
 
-  .cfu-option:hover:not(:disabled) { background: var(--light-greystone); border-color: var(--black); }
-  .cfu-option:disabled { cursor: default; color: var(--black); }
+  .cfu-option:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--light-greystone); border-color: var(--black); }
+  .cfu-option:disabled, .cfu-option[aria-disabled="true"] { cursor: default; color: var(--black); }
+  .btn-req { font-size: 14px; }
 
   /* State is shown by color and by a text tag, so color is not the only cue. */
   .cfu-option.selected-correct,
@@ -441,6 +442,7 @@
 </div>
 
 <main id="app">
+<div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
 
 <!-- SECTION 0: EXPERIENCE -->
 <section class="section visible" id="section0" aria-labelledby="h2-0">
@@ -479,10 +481,11 @@
   </div>
 
   <div class="btn-row">
-    <button class="btn" id="btnPart1" onclick="goToPart2()" disabled>
+    <button class="btn" id="btnPart1" onclick="goToPart2()" aria-describedby="req1" disabled>
       Lock in my answer
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
     </button>
+    <span class="btn-req" id="req1">Write your answer above to unlock this button.</span>
   </div>
 </section>
 
@@ -566,10 +569,11 @@
   </div>
 
   <div class="btn-row">
-    <button class="btn" id="btnPart2" onclick="goToSection(2)" disabled>
+    <button class="btn" id="btnPart2" onclick="goToSection(2)" aria-describedby="req2" disabled>
       Continue
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
     </button>
+    <span class="btn-req" id="req2">Write your answer above to unlock this button.</span>
   </div>
 </section>
 
@@ -601,7 +605,7 @@
       <button class="cfu-option" onclick="checkCFU(this, false)">The study should have measured magazines, not books.</button>
       <button class="cfu-option" onclick="checkCFU(this, false)">Correlations are always meaningless and should be ignored.</button>
     </div>
-    <div class="cfu-feedback" id="cfuFeedback" role="status" aria-live="polite"></div>
+    <div class="cfu-feedback" id="cfuFeedback"></div>
   </div>
 
   <div class="question-block" style="margin-bottom: 1.25rem;">
@@ -662,9 +666,20 @@
 
 <script>
   // ── Part 1 ────────────────────────────────────
+  // Screen reader announcements. The region exists from page load; clearing it first and setting the
+  // text after a short delay makes a repeated identical message announce again.
+  let announceTimer = null;
+  function announce(msg) {
+    const r = document.getElementById('sr-status');
+    r.textContent = '';
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => { r.textContent = msg; }, 100);
+  }
+
   function checkPart1Ready() {
     const ok = document.getElementById('q1').value.trim().length > 5;
     document.getElementById('btnPart1').disabled = !ok;
+    document.getElementById('req1').hidden = ok;
   }
 
   function goToPart2() {
@@ -679,6 +694,7 @@
   function checkPart2Ready() {
     const ok = document.getElementById('q2').value.trim().length > 5;
     document.getElementById('btnPart2').disabled = !ok;
+    document.getElementById('req2').hidden = ok;
   }
 
   function toggleHints() {
@@ -721,7 +737,7 @@
     cfuDone = true;
 
     const options = document.querySelectorAll('#cfuOptions .cfu-option');
-    options.forEach(o => { o.disabled = true; });
+    options.forEach(o => { o.setAttribute('aria-disabled', 'true'); });
 
     if (isCorrect) {
       btn.classList.add('selected-correct');
@@ -746,6 +762,8 @@
       fb.className = 'cfu-feedback visible fb-wrong';
       fb.textContent = 'Not quite. The core issue is that a third variable, like education or family background, probably drives both book ownership and income. The journalist assumed causation from a correlation without checking what else might explain it.';
     }
+
+    announce(fb.textContent);
 
     checkFinishReady();
   }

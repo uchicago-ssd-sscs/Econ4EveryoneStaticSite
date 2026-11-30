@@ -47,7 +47,7 @@
 
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   :focus-visible { outline: 3px solid var(--lake); outline-offset: 2px; }
-  [tabindex="-1"]:focus { outline: none; }
+  [tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 
   /* Header */
   .brand-logo { display: block; width: 300px; max-width: 100%; height: auto; margin-left: -20px; margin-bottom: 1rem; }
@@ -245,6 +245,7 @@
   </header>
 
   <main id="main">
+  <div class="sr-only" id="sr-status" role="status" aria-live="polite"></div>
 
   <!-- Scenario -->
   <p class="section-label">Scenario</p>
@@ -324,8 +325,8 @@
     <h2>Lock in the market clearing price</h2>
     <label class="lock-sub" for="reasoning">The <strong>market clearing price</strong> is the price where this market settles. Move the slider to the price you think that is, then explain in a sentence how you decided before you lock it in.</label>
     <textarea id="reasoning" placeholder="e.g., I think this is the price because…"></textarea>
-    <p class="lock-hint" id="lock-hint" role="alert" hidden>Add a quick reason before locking in. Even one sentence is enough.</p>
-    <div class="locked-summary" id="locked-summary" role="status" hidden></div>
+    <p class="lock-hint" id="lock-hint" hidden>Add a quick reason before locking in. Even one sentence is enough.</p>
+    <div class="locked-summary" id="locked-summary" hidden></div>
     <div class="lock-actions">
       <button class="primary-btn" id="lock-btn" onclick="lockIn()">Lock in the price you decided using the fader</button>
       <button class="graph-btn" id="reveal-btn" onclick="revealGraph()" disabled>
@@ -336,7 +337,7 @@
   </div>
 
   <!-- Graph reveal -->
-  <div class="graph-wrap" id="graph-wrap" role="region" aria-label="The market drawn as a graph" tabindex="-1" hidden>
+  <div class="graph-wrap" id="graph-wrap" role="region" aria-label="The market drawn as a graph" aria-describedby="compare-note" tabindex="-1" hidden>
     <div class="graph-card">
       <h2>The same market, drawn as a graph</h2>
       <div class="read-guide">
@@ -450,6 +451,16 @@ const START_PRICE = 50;
 const C = { lake: '#007396', maroon: '#800000', darkLake: '#002A3A', gold: '#EAAA00', lightGrey: '#D9D9D9', darkGrey: '#737373', black: '#000000', white: '#FFFFFF' };
 
 const $ = id => document.getElementById(id);
+
+// Screen reader announcements. The region exists from page load; clearing it first and setting the
+// text after a short delay makes a repeated identical message announce again.
+let announceTimer = null;
+function announce(msg) {
+  const r = $('sr-status');
+  r.textContent = '';
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { r.textContent = msg; }, 100);
+}
 const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const scrollBehavior = reduceMotion ? 'auto' : 'smooth';
 
@@ -515,9 +526,14 @@ function lockIn() {
 
   if (reasoning.length < 8) {
     hint.hidden = false;
+    $('reasoning').setAttribute('aria-invalid', 'true');
+    $('reasoning').setAttribute('aria-describedby', 'lock-hint');
+    announce(hint.textContent);
     return;
   }
   hint.hidden = true;
+  $('reasoning').removeAttribute('aria-invalid');
+  $('reasoning').removeAttribute('aria-describedby');
 
   const price = parseInt(slider.value, 10);
   locked = { price, reasoning };
@@ -531,6 +547,7 @@ function lockIn() {
   summary.hidden = false;
   summary.innerHTML = `<strong>Locked in.</strong> $${price} per board. "${escapeHTML(reasoning)}"`;
   $('reveal-btn').focus();
+  announce('Locked in. $' + price + ' per board.');
 }
 
 function escapeHTML(str) {
@@ -772,6 +789,8 @@ function resetAll() {
   const reasoning = $('reasoning');
   reasoning.disabled = false;
   reasoning.value = '';
+  reasoning.removeAttribute('aria-invalid');
+  reasoning.removeAttribute('aria-describedby');
 
   $('lock-hint').hidden = true;
   $('lock-btn').disabled = false;

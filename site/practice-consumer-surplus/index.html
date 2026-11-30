@@ -278,8 +278,8 @@
   textarea::placeholder { color: var(--dark-greystone); opacity: 1; }
   textarea:disabled { background: var(--light-greystone); color: var(--black); cursor: not-allowed; }
 
-  .lock-hint { font-size: 14px; font-weight: 700; color: var(--maroon); margin: -4px 0 10px; display: none; }
-  .lock-hint.show { display: block; }
+  .lock-hint { font-size: 14px; font-weight: 700; color: var(--maroon); margin: -4px 0 10px; }
+  .lock-hint:empty { margin: 0; }
 
   .btn-row { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
@@ -347,11 +347,12 @@
 
 <div class="hero">
   <div class="activity-label">Economics, Consumer Surplus</div>
-  <h1>Practice Calculating Consumer Surplus</h1>
+  <h1 id="page-title" tabindex="-1">Practice Calculating Consumer Surplus</h1>
   <p class="subtitle">Work out how much better off buyers are than the price alone suggests.</p>
 </div>
 
 <main>
+  <div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
   <div class="card bg-warm" style="margin-bottom:2rem;">
     <p>Competitive markets help bring value to buyers, and economists measure that value with the concept of consumer surplus.</p>
   </div>
@@ -425,14 +426,14 @@
   <div id="problems"></div>
 
   <div class="lock-card">
-    <h3>Explain it in your own words</h3>
-    <p class="lock-sub">In problem 4, the price of a latte fell and consumer surplus went up. Explain why. Be sure to mention both the people who were already buying and anyone who started buying. Write your answer, then lock it in to see a model answer.</p>
-    <textarea id="reflection" placeholder="Write your explanation here..." aria-label="Reflection response"></textarea>
-    <p class="lock-hint" id="lock-hint" role="status" aria-live="polite">Write at least a couple of sentences before locking in.</p>
+    <h3 id="reflection-head">Explain it in your own words</h3>
+    <p class="lock-sub" id="reflection-sub">In problem 4, the price of a latte fell and consumer surplus went up. Explain why. Be sure to mention both the people who were already buying and anyone who started buying. Write your answer, then lock it in to see a model answer.</p>
+    <textarea id="reflection" placeholder="Write your explanation here..." aria-labelledby="reflection-head" aria-describedby="reflection-sub lock-hint"></textarea>
+    <p class="lock-hint" id="lock-hint" role="status" aria-live="polite"></p>
     <div class="btn-row">
       <button class="btn primary" id="lock-btn" onclick="lockReflection()">Lock in my answer</button>
     </div>
-    <div class="answer-box" id="reflection-answer">
+    <div class="answer-box" id="reflection-answer" tabindex="-1">
       <div class="answer-label">Model answer</div>
       <p>When the price falls from $5 to $3, every buyer who was already in the market keeps buying but pays $2 less per latte. That is a $2 gain for Ava, Ben, and Carlos, or $6 in total, even though they would have bought anyway.</p>
       <p>The lower price also brings in a new buyer. Dana was willing to pay $4, which was below the old price of $5, so she sat out. At $3 she buys and gets a surplus of $1. Add the two effects and total consumer surplus rises by $7, from $9 to $16.</p>
@@ -476,6 +477,13 @@ const friends = [
 
 function money(n) { return '$' + n; }
 
+/* Clear, then set, so identical repeat messages are re-announced */
+function announce(el, msg) {
+  if (typeof el === 'string') el = document.getElementById(el);
+  el.textContent = '';
+  setTimeout(function () { el.textContent = msg; }, 100);
+}
+
 function updateExplorer(price) {
   document.getElementById('ex-price').textContent = money(price);
   document.getElementById('ex-slider').setAttribute('aria-valuetext', money(price));
@@ -503,14 +511,22 @@ function updateExplorer(price) {
   document.getElementById('ex-total').textContent = money(total);
 
   const note = document.getElementById('ex-note');
+  let noteText;
   if (buyers === 0) {
-    note.textContent = 'At this price nobody buys, so there is no consumer surplus at all.';
+    noteText = 'At this price nobody buys, so there is no consumer surplus at all.';
   } else if (buyers === friends.length) {
-    note.textContent = 'At this price everyone buys.';
+    noteText = 'At this price everyone buys.';
   } else {
     const names = friends.filter(f => f.wtp <= price).map(f => f.name).join(', ');
-    note.textContent = names + ' would pay less than this price, so they do not buy and their surplus is $0.';
+    noteText = names + ' would pay less than this price, so they do not buy and their surplus is $0.';
   }
+  // Screen-reader-only prefix so the total is announced along with the note
+  const srTotal = document.createElement('span');
+  srTotal.className = 'sr-only';
+  srTotal.textContent = 'Total consumer surplus ' + money(total) + '. ';
+  note.textContent = '';
+  note.appendChild(srTotal);
+  note.appendChild(document.createTextNode(noteText));
 }
 
 document.getElementById('ex-slider').addEventListener('input', e => {
@@ -593,11 +609,11 @@ function build() {
       ${p.ref ? refHtml(p.ref) : ''}
       <p class="q-text">${p.text}</p>
       <div class="answer-row">
-        <label class="money-input"><span aria-hidden="true">$</span><input type="text" inputmode="decimal" id="in-${i}" aria-label="Answer to problem ${i + 1}, in dollars" autocomplete="off"></label>
+        <label class="money-input"><span aria-hidden="true">$</span><input type="text" inputmode="decimal" id="in-${i}" aria-label="Answer to problem ${i + 1}, in dollars" aria-describedby="fb-${i}" autocomplete="off"></label>
         <button class="btn primary" id="check-${i}" onclick="checkAnswer(${i})">Check answer</button>
       </div>
       <button class="link-btn" id="sol-${i}" onclick="showSolution(${i})">Show the full solution</button>
-      <div class="feedback" id="fb-${i}" role="status" aria-live="polite"></div>
+      <div class="feedback" id="fb-${i}" tabindex="-1"></div>
     `;
     container.appendChild(card);
 
@@ -630,8 +646,11 @@ function checkAnswer(i) {
 
   if (val === null) {
     setFeedback(i, 'try', 'Enter a number', 'Type your answer as a number of dollars, such as 12.');
+    input.setAttribute('aria-invalid', 'true');
+    announce('sr-live', 'Enter a number. Type your answer as a number of dollars, such as 12.');
     return;
   }
+  input.removeAttribute('aria-invalid');
 
   if (Math.abs(val - p.answer) < 0.001) {
     s.done = true;
@@ -641,6 +660,7 @@ function checkAnswer(i) {
     document.getElementById('pcard-' + i).classList.add('correct');
     setFeedback(i, 'good', 'Correct', p.explain);
     updateScore();
+    document.getElementById('fb-' + i).focus();
     return;
   }
 
@@ -651,6 +671,7 @@ function checkAnswer(i) {
   if (s.tries >= 1 && specific) msg += 'Hint. ' + p.hint;
   setFeedback(i, 'try', 'Try again', msg);
   if (s.tries >= 2) document.getElementById('sol-' + i).classList.add('show');
+  announce('sr-live', 'Try again. ' + msg + (s.tries >= 2 ? ' The Show the full solution button is now available after Check answer.' : ''));
 }
 
 function showSolution(i) {
@@ -663,6 +684,7 @@ function showSolution(i) {
   document.getElementById('pcard-' + i).classList.add('revealed');
   setFeedback(i, 'solution', 'Solution (the answer is $' + problems[i].answer + ')', problems[i].explain);
   updateScore();
+  document.getElementById('fb-' + i).focus();
 }
 
 function updateScore() {
@@ -674,13 +696,17 @@ function lockReflection() {
   const ta = document.getElementById('reflection');
   const hint = document.getElementById('lock-hint');
   if (ta.value.trim().length < 30) {
-    hint.classList.add('show');
+    ta.setAttribute('aria-invalid', 'true');
+    announce(hint, 'Write at least a couple of sentences before locking in.');
     return;
   }
-  hint.classList.remove('show');
+  ta.removeAttribute('aria-invalid');
+  hint.textContent = '';
   ta.disabled = true;
   document.getElementById('lock-btn').disabled = true;
-  document.getElementById('reflection-answer').classList.add('show');
+  const ans = document.getElementById('reflection-answer');
+  ans.classList.add('show');
+  ans.focus();
 }
 
 function resetAll() {
@@ -692,10 +718,12 @@ function resetAll() {
   ta.disabled = false;
   ta.value = '';
   document.getElementById('lock-btn').disabled = false;
-  document.getElementById('lock-hint').classList.remove('show');
+  ta.removeAttribute('aria-invalid');
+  document.getElementById('lock-hint').textContent = '';
   document.getElementById('reflection-answer').classList.remove('show');
 
   build();
+  document.getElementById('page-title').focus();
 }
 
 updateExplorer(5);

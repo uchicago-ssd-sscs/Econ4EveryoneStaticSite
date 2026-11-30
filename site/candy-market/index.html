@@ -50,7 +50,7 @@
   }
 
   :focus-visible { outline: 3px solid var(--lake); outline-offset: 2px; }
-  [tabindex="-1"]:focus { outline: none; }
+  [tabindex="-1"]:focus { outline: 3px solid var(--lake); outline-offset: 2px; }
 
   /* Header */
   .brand-header { margin-bottom: 1.25rem; }
@@ -209,6 +209,11 @@
   .btn-primary:hover { background: var(--black); border-color: var(--black); }
   .btn-primary:disabled,
   .btn-primary:disabled:hover { background: var(--light-greystone); border-color: var(--greystone); color: var(--dark-greystone); cursor: not-allowed; transform: none; }
+  .btn-primary[aria-disabled="true"],
+  .btn-primary[aria-disabled="true"]:hover { background: var(--light-greystone); border-color: var(--greystone); color: #595959; cursor: not-allowed; transform: none; }
+  .req-hint { font-size: 13px; color: var(--black); margin: 0; }
+  .req-msg { font-size: 14px; font-weight: 700; color: var(--maroon); margin: 0.6rem 0 0; }
+  .req-msg:empty { margin: 0; }
 
   .btn-row { display: flex; align-items: center; gap: 10px; margin-top: 1.5rem; }
 
@@ -456,14 +461,16 @@
   </div>
 
   <div class="btn-row">
-    <button class="btn btn-primary" id="btnCheck" onclick="showAnswerKey()" disabled>
+    <button class="btn btn-primary" id="btnCheck" onclick="showAnswerKey()" aria-disabled="true" aria-describedby="checkReq checkMsg">
       Check my answers <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 18l6-6"/><path d="M13 6l6 6"/></svg>
     </button>
+    <p class="req-hint" id="checkReq">Choose Yes or No and write a short reason for all four classrooms to check your answers.</p>
   </div>
+  <p class="req-msg" id="checkMsg" role="status" aria-live="polite"></p>
 
   <div class="answer-key-block" id="answerKey">
     <div class="answer-section-label" id="answerKeyLabel" tabindex="-1">Answer key</div>
-    <div id="answerCards" aria-live="polite"></div>
+    <div id="answerCards"></div>
     <div class="btn-row" style="margin-top:1rem">
       <button class="btn btn-primary" onclick="goToSection(1)">
         Continue <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 18l6-6"/><path d="M13 6l6 6"/></svg>
@@ -590,13 +597,42 @@
     checkReady();
   }
 
+  // Clear, then set after a short delay so repeated messages are re-announced.
+  function announce(el, text) {
+    el.textContent = '';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.textContent = text; }, 100);
+  }
+
   function checkReady() {
     const allVerdicts = Object.values(verdicts).every(v => v !== null);
     const allWhy = [1,2,3,4].every(n => document.getElementById('why' + n).value.trim().length > 3);
-    document.getElementById('btnCheck').disabled = !(allVerdicts && allWhy);
+    const ready = allVerdicts && allWhy;
+    document.getElementById('btnCheck').setAttribute('aria-disabled', ready ? 'false' : 'true');
+    [1,2,3,4].forEach(n => {
+      const ta = document.getElementById('why' + n);
+      if (ta.value.trim().length > 3) { ta.removeAttribute('aria-invalid'); ta.removeAttribute('aria-describedby'); }
+    });
+    if (ready) announce(document.getElementById('checkMsg'), '');
   }
 
+  function joinList(a) { return a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+
   function showAnswerKey() {
+    if (document.getElementById('btnCheck').getAttribute('aria-disabled') === 'true') {
+      const noVerdict = [1,2,3,4].filter(n => verdicts[n] === null);
+      const noWhy = [1,2,3,4].filter(n => document.getElementById('why' + n).value.trim().length <= 3);
+      noWhy.forEach(n => {
+        const ta = document.getElementById('why' + n);
+        ta.setAttribute('aria-invalid', 'true');
+        ta.setAttribute('aria-describedby', 'checkMsg');
+      });
+      const parts = [];
+      if (noVerdict.length) parts.push('choose Yes or No for classroom' + (noVerdict.length > 1 ? 's ' : ' ') + joinList(noVerdict.map(String)));
+      if (noWhy.length) parts.push('write a reason for classroom' + (noWhy.length > 1 ? 's ' : ' ') + joinList(noWhy.map(String)));
+      announce(document.getElementById('checkMsg'), 'Not ready yet. Please ' + parts.join(', and ') + '.');
+      return;
+    }
     const container = document.getElementById('answerCards');
     container.innerHTML = '';
     [1,2,3,4].forEach(n => {
@@ -609,7 +645,7 @@
       card.innerHTML = `
         <div class="answer-icon">${isCorrect ? '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>'}</div>
         <div class="answer-card-body">
-          <div class="answer-card-title">Classroom ${n}. ${outcomeLabel}${isCorrect ? '' : ' (you said ' + (userVerdict === 'yes' ? 'yes' : 'no') + ')'}</div>
+          <div class="answer-card-title"><span class="sr-only">${isCorrect ? 'Correct. ' : 'Not quite. '}</span>Classroom ${n}. ${outcomeLabel}${isCorrect ? '' : ' (you said ' + (userVerdict === 'yes' ? 'yes' : 'no') + ')'}</div>
           <div class="answer-card-why">${explanations[n].correct}</div>
         </div>`;
       container.appendChild(card);

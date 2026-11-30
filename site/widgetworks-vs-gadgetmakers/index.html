@@ -164,8 +164,8 @@
   textarea::placeholder { color: var(--dark-greystone); opacity: 1; }
   textarea:disabled { background: var(--light-greystone); color: var(--black); cursor: not-allowed; }
 
-  .hint-msg { font-size: 14px; font-weight: 700; color: var(--maroon); margin: -4px 0 10px; display: none; }
-  .hint-msg.show { display: block; }
+  .hint-msg { font-size: 14px; font-weight: 700; color: var(--maroon); margin: -4px 0 10px; display: block; }
+  .hint-msg:empty { margin: 0; }
 
   .locked-summary { display: none; background: var(--light-greystone); border-left: 6px solid var(--maroon); padding: 0.75rem 1rem; margin-bottom: 12px; font-size: 15px; overflow-wrap: anywhere; }
   .locked-summary.show { display: block; }
@@ -189,9 +189,9 @@
   }
 
   .primary-btn { background: var(--maroon); border-color: var(--maroon); color: var(--white); }
-  .primary-btn:hover:not(:disabled) { background: var(--white); color: var(--maroon); }
+  .primary-btn:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--white); color: var(--maroon); }
   .reveal-btn:hover:not(:disabled) { background: var(--light-greystone); }
-  .primary-btn:disabled, .reveal-btn:disabled { background: var(--light-greystone); border-color: var(--light-greystone); color: var(--dark-greystone); cursor: not-allowed; }
+  .primary-btn:disabled, .reveal-btn:disabled, .primary-btn[aria-disabled="true"] { background: var(--light-greystone); border-color: var(--light-greystone); color: var(--dark-greystone); cursor: not-allowed; }
   .reveal-btn svg, .primary-btn svg { width: 16px; height: 16px; }
 
   /* ── Tour ── */
@@ -433,7 +433,7 @@
   <!-- Part 1 -->
   <section class="part show" id="part1">
     <p class="section-label">Part 1</p>
-    <h2 class="part-title">Meet the two firms</h2>
+    <h2 class="part-title" tabindex="-1">Meet the two firms</h2>
     <p class="part-sub">WidgetWorks and GadgetMakers both make widgets. On paper, they look almost identical.</p>
 
     <div class="firm-grid">
@@ -473,8 +473,8 @@
     <div class="lock-card">
       <h3>Lock in your prediction</h3>
       <p class="lock-sub">Pick one, then say why in a sentence.</p>
-      <textarea id="pred-reason" aria-label="Why did you make this prediction?" placeholder="I think this because…"></textarea>
-      <p class="hint-msg" id="pred-hint" role="status" aria-live="polite">Pick a prediction above and add a quick reason before locking in.</p>
+      <textarea id="pred-reason" aria-label="Why did you make this prediction?" aria-describedby="pred-hint" placeholder="I think this because…"></textarea>
+      <p class="hint-msg" id="pred-hint" role="status" aria-live="polite"></p>
       <div class="locked-summary" id="pred-summary" role="status"></div>
       <div class="btn-row">
         <button class="primary-btn" id="pred-lock" type="button">Lock in my prediction</button>
@@ -485,7 +485,7 @@
   <!-- Part 2 -->
   <section class="part" id="part2">
     <p class="section-label">Part 2</p>
-    <h2 class="part-title">Tour the factory floors</h2>
+    <h2 class="part-title" tabindex="-1">Tour the factory floors</h2>
     <p class="part-sub">Five years ago, the two firms were identical. Then each manager made different choices. Click each stop to see what changed.</p>
 
     <div class="tour-tabs" id="tour-tabs">
@@ -494,7 +494,8 @@
       <button type="button" class="tour-tab" data-stop="capital" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="t-label">Capital, the machines</span><span class="t-check" aria-hidden="true">&#10003;</span><span class="sr-only t-visited" hidden>Visited</span></button>
     </div>
 
-    <div class="tour-panel" id="tour-panel" aria-live="polite"></div>
+    <div class="tour-panel" id="tour-panel"></div>
+    <p class="sr-only" id="sr-status" role="status" aria-live="polite"></p>
     <p class="illus-note">These illustrations show the ideas, not exact measurements.</p>
   </section>
 
@@ -519,7 +520,7 @@
       </div>
     </div>
 
-    <div class="results-note" id="results-note" role="status"></div>
+    <div class="results-note" id="results-note" tabindex="-1"></div>
 
     <div class="table-card" id="table-card">
       <div class="tbl-header">Two-firm summary table</div>
@@ -604,6 +605,12 @@ let ranMonth = false;
 let questionCards = [];
 
 function showPart(id) { document.getElementById(id).classList.add('show'); }
+// Clear, then set text after a short delay so screen readers announce it (even if repeated).
+function announce(el, text) {
+  el.textContent = '';
+  setTimeout(() => { el.textContent = text; }, 100);
+}
+const PRED_HINT = 'Pick a prediction above and add a quick reason (at least 8 characters) before locking in.';
 function fmt(n) { return n.toLocaleString('en-US'); }
 function escapeHtml(str) {
   return str.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -626,7 +633,7 @@ function buildPredictions() {
         c.classList.toggle('selected', ci === i);
         c.setAttribute('aria-pressed', ci === i);
       });
-      document.getElementById('pred-hint').classList.remove('show');
+      document.getElementById('pred-hint').textContent = '';
     });
     list.appendChild(b);
   });
@@ -635,20 +642,25 @@ function buildPredictions() {
 function lockPrediction() {
   const reason = document.getElementById('pred-reason').value.trim();
   const hint = document.getElementById('pred-hint');
+  const reasonEl = document.getElementById('pred-reason');
   if (predChoice === null || reason.length < 8) {
-    hint.classList.add('show');
+    if (reason.length < 8) reasonEl.setAttribute('aria-invalid', 'true'); else reasonEl.removeAttribute('aria-invalid');
+    announce(hint, PRED_HINT);
     return;
   }
-  hint.classList.remove('show');
+  hint.textContent = '';
+  reasonEl.removeAttribute('aria-invalid');
   predLocked = true;
   predReason = reason;
-  document.querySelectorAll('.pred-card').forEach(c => c.classList.add('frozen'));
-  document.getElementById('pred-reason').disabled = true;
+  document.querySelectorAll('.pred-card').forEach(c => { c.classList.add('frozen'); c.setAttribute('aria-disabled', 'true'); });
+  reasonEl.disabled = true;
   document.getElementById('pred-lock').disabled = true;
   const s = document.getElementById('pred-summary');
   s.classList.add('show');
-  s.innerHTML = `<strong>Locked in.</strong> ${PREDICTIONS[predChoice]}. "${escapeHtml(reason)}"`;
+  setTimeout(() => { s.innerHTML = `<strong>Locked in.</strong> ${PREDICTIONS[predChoice]}. "${escapeHtml(reason)}"`; }, 100);
   showPart('part2');
+  // The lock button is now disabled; move focus to the part that just opened
+  document.querySelector('#part2 .part-title').focus();
 }
 
 /* ---------- Part 2: tour ---------- */
@@ -745,7 +757,12 @@ function renderStop(key) {
       t.querySelector('.t-visited').hidden = false;
     }
   });
+  const firstTimeAll = !visited.has(key) && visited.size === 2;
   visited.add(key);
+  const label = document.querySelector('.tour-tab[data-stop="' + key + '"] .t-label').textContent;
+  let msg = label + '. ' + s.same + '. WidgetWorks: ' + s.widget.cap + ' GadgetMakers: ' + s.gadget.cap;
+  if (firstTimeAll) msg += ' Part 3, Run the month, is now available below.';
+  announce(document.getElementById('sr-status'), msg);
   if (visited.size === 3) showPart('part3');
 }
 
@@ -753,7 +770,8 @@ function renderStop(key) {
 function runMonth() {
   if (ranMonth) return;
   ranMonth = true;
-  document.getElementById('run-btn').disabled = true;
+  // aria-disabled keeps focus on the button while the month runs
+  document.getElementById('run-btn').setAttribute('aria-disabled', 'true');
   let day = 0;
   const step = () => {
     document.getElementById('run-day').textContent = 'Day ' + day + ' of 30';
@@ -780,6 +798,7 @@ function afterRun() {
   note.innerHTML = `<p>${PRED_RECAP[predChoice]}</p><p>Both firms used exactly the same amounts of land, labor, and capital. Now look at the full comparison.</p>`;
   note.classList.add('show');
   document.getElementById('table-card').classList.add('show');
+  note.focus({ preventScroll: true });
 
   const rows = [...document.querySelectorAll('#sum-body tr')];
   let k = 0;
@@ -934,15 +953,17 @@ function selfCheckHtml(ideas) {
 function attachSelfCheck(root) {
   const boxes = root.querySelectorAll('.sc-item input');
   const result = root.querySelector('.sc-result');
-  const update = () => {
+  const update = (initial) => {
     const n = [...boxes].filter(b => b.checked).length;
     const total = boxes.length;
-    if (n === 0) result.textContent = 'Tick the ideas you covered. If you missed some, that is fine. Reread the model answer and see what you could add.';
-    else if (n === total) result.textContent = 'You covered every key idea. Nice work.';
-    else result.textContent = 'You covered ' + n + ' of ' + total + ' key ideas. Look back at the ones you did not tick and think about how you could add them.';
+    let msg;
+    if (n === 0) msg = 'Tick the ideas you covered. If you missed some, that is fine. Reread the model answer and see what you could add.';
+    else if (n === total) msg = 'You covered every key idea. Nice work.';
+    else msg = 'You covered ' + n + ' of ' + total + ' key ideas. Look back at the ones you did not tick and think about how you could add them.';
+    if (initial === true) result.textContent = msg; else announce(result, msg);
   };
   boxes.forEach(b => b.addEventListener('change', update));
-  update();
+  update(true);
 }
 
 function makeOpen(q, i) {
@@ -958,7 +979,7 @@ function makeOpen(q, i) {
         Show answer
       </button>
     </div>
-    <div class="answer-box" style="display:none;">
+    <div class="answer-box" style="display:none;" tabindex="-1">
       <div class="answer-label">Model answer</div>
       ${q.answer.map(a => `<p>${a}</p>`).join('')}
       ${selfCheckHtml(q.ideas)}
@@ -973,6 +994,8 @@ function makeOpen(q, i) {
     btn.disabled = true;
     btn.innerHTML = checkSvg() + ' Answer shown';
     advance(i);
+    // The button is now disabled; move focus to the model answer it revealed
+    box.focus({ preventScroll: true });
   });
   return card;
 }
@@ -1000,14 +1023,15 @@ function makePredict(q, i) {
     <p class="q-num">${q.num}</p>
     <p class="q-text">${q.text}</p>
     <div class="mini-preds" role="group" aria-label="Choose a prediction">${opts}</div>
-    <textarea placeholder="I think this because…" aria-label="${q.num} reasoning"></textarea>
-    <p class="hint-msg" role="status" aria-live="polite">Pick a prediction and add a quick reason before locking in.</p>
+    <textarea placeholder="I think this because…" aria-label="${q.num} reasoning" aria-describedby="q${i}-hint"></textarea>
+    <p class="hint-msg" id="q${i}-hint" role="status" aria-live="polite"></p>
     <div class="btn-row"><button class="primary-btn lock" type="button">Lock in my prediction</button></div>
     <div class="whatif">
-      <p class="wf-title">${q.panel.title}</p>
+      <p class="wf-title" tabindex="-1">${q.panel.title}</p>
       <div class="wf-cols">${cols}</div>
       <p class="wf-note" role="status">${q.panel.note([], q.panel.base)}</p>
       <p class="wf-est">Estimated effects for this case study. Real results would vary.</p>
+      <p class="sr-only q-status" role="status" aria-live="polite"></p>
     </div>
     <div class="answer-box" style="display:none;">
       <div class="tailor"></div>
@@ -1025,19 +1049,27 @@ function makePredict(q, i) {
     if (locked) return;
     choice = Number(m.dataset.oi);
     minis.forEach(x => { x.classList.toggle('selected', x === m); x.setAttribute('aria-pressed', x === m); });
-    hint.classList.remove('show');
+    hint.textContent = '';
   }));
 
   const lockBtn = card.querySelector('.lock');
   lockBtn.addEventListener('click', () => {
     const ta = card.querySelector('textarea');
-    if (choice === null || ta.value.trim().length < 8) { hint.classList.add('show'); return; }
+    if (choice === null || ta.value.trim().length < 8) {
+      if (ta.value.trim().length < 8) ta.setAttribute('aria-invalid', 'true'); else ta.removeAttribute('aria-invalid');
+      announce(hint, 'Pick a prediction and add a quick reason (at least 8 characters) before locking in.');
+      return;
+    }
+    hint.textContent = '';
+    ta.removeAttribute('aria-invalid');
     locked = true;
     reasonText = ta.value.trim();
     ta.disabled = true;
     lockBtn.disabled = true;
-    minis.forEach(x => x.classList.add('frozen'));
+    minis.forEach(x => { x.classList.add('frozen'); x.setAttribute('aria-disabled', 'true'); });
     card.querySelector('.whatif').classList.add('show');
+    // The lock button is now disabled; move focus to the what-if panel that just opened
+    card.querySelector('.wf-title').focus();
   });
 
   const on = new Set();
@@ -1063,7 +1095,7 @@ function makePredict(q, i) {
     let total = q.panel.base;
     on.forEach(idx => { total += q.panel.switches[idx].delta; });
     tween(total);
-    noteEl.textContent = q.panel.note([...on].sort(), total);
+    announce(noteEl, q.panel.note([...on].sort(), total));
     if (!answered && on.has(0)) {
       answered = true;
       const box = card.querySelector('.answer-box');
@@ -1076,6 +1108,7 @@ function makePredict(q, i) {
       card.classList.add('answered');
       card.querySelectorAll('.sw-extra').forEach(e => e.classList.add('show'));
       advance(i);
+      announce(card.querySelector('.q-status'), 'How your prediction compared and the model answer are now shown below. Two more switches are also available.');
     }
   };
 
@@ -1126,7 +1159,7 @@ function init() {
   reason.disabled = false;
   reason.value = '';
   document.getElementById('pred-lock').disabled = false;
-  document.getElementById('pred-hint').classList.remove('show');
+  document.getElementById('pred-hint').textContent = '';
   document.getElementById('pred-summary').classList.remove('show');
   document.getElementById('pred-summary').innerHTML = '';
 
@@ -1145,6 +1178,9 @@ function init() {
     document.getElementById('rb-' + k).style.width = '0%';
   });
   document.getElementById('run-btn').disabled = false;
+  document.getElementById('run-btn').removeAttribute('aria-disabled');
+  document.getElementById('pred-reason').removeAttribute('aria-invalid');
+  document.getElementById('sr-status').textContent = '';
   const note = document.getElementById('results-note');
   note.classList.remove('show');
   note.innerHTML = '';
@@ -1162,6 +1198,8 @@ document.querySelectorAll('.tour-tab').forEach(t => t.addEventListener('click', 
 document.getElementById('restart-btn').addEventListener('click', () => {
   init();
   window.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' });
+  // The Start over button is now hidden; move focus to the start of the activity
+  document.querySelector('#part1 .part-title').focus({ preventScroll: true });
 });
 
 init();

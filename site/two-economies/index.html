@@ -51,7 +51,7 @@
   }
 
   :focus-visible { outline: 3px solid var(--lake); outline-offset: 2px; }
-  h2:focus, .threshold-reveal:focus { outline: none; }
+  h2:focus-visible, .threshold-reveal:focus-visible { outline: 3px solid var(--lake); outline-offset: 2px; }
 
   em { font-style: italic; }
   strong { font-weight: 700; }
@@ -260,7 +260,7 @@
   .btn:active:not(:disabled) { transform: scale(0.98); }
   .btn:disabled { background: var(--light-greystone); border-color: var(--light-greystone); color: var(--dark-greystone); cursor: not-allowed; }
 
-  .btn-row { display: flex; align-items: center; gap: 10px; margin-top: 1.5rem; }
+  .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 1.5rem; }
 
   /* ── Callout ── */
   .callout {
@@ -301,8 +301,8 @@
     line-height: 1.5;
   }
 
-  .cfu-option:hover:not(:disabled) { background: var(--light-greystone); border-color: var(--black); }
-  .cfu-option:disabled { cursor: default; color: var(--black); }
+  .cfu-option:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--light-greystone); border-color: var(--black); }
+  .cfu-option:disabled, .cfu-option[aria-disabled="true"] { cursor: default; color: var(--black); }
 
   .cfu-option.selected-correct,
   .cfu-option.revealed-correct { background: var(--dark-lake); border-color: var(--dark-lake); color: var(--white); }
@@ -311,8 +311,10 @@
   .cfu-tag { display: block; font-size: 13px; font-weight: 700; margin-bottom: 0.15rem; }
   .cfu-option.selected-wrong .cfu-tag { color: var(--maroon); }
 
-  .cfu-feedback { display: none; font-size: 15px; line-height: 1.6; padding: 0.7rem 0.9rem; margin-top: 0.75rem; }
+  .cfu-feedback { display: block; font-size: 15px; line-height: 1.6; padding: 0.7rem 0.9rem; margin-top: 0.75rem; }
+  .cfu-feedback:not(.visible) { padding: 0; margin: 0; }
   .cfu-feedback.visible { display: block; animation: fadeIn 0.2s ease; }
+  .ready-hint { font-size: 14px; line-height: 1.5; color: var(--black); }
   .cfu-feedback.fb-correct { background: var(--dark-lake); color: var(--white); }
   .cfu-feedback.fb-wrong { background: var(--white); border-left: 6px solid var(--maroon); color: var(--black); }
 
@@ -446,10 +448,11 @@
   </div>
 
   <div class="btn-row">
-    <button class="btn" id="btnPart1" onclick="revealThreshold()" disabled>
+    <button class="btn" id="btnPart1" onclick="revealThreshold()" aria-describedby="btnPart1-hint" disabled>
       See what I missed
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
     </button>
+    <span class="ready-hint" id="btnPart1-hint">Answer both questions (at least 6 characters each) to continue.</span>
   </div>
 
   <!-- Threshold reveal, shown after the learner commits -->
@@ -498,10 +501,11 @@
   </div>
 
   <div class="btn-row">
-    <button class="btn" id="btnPart2" onclick="goToSection(2)" disabled>
+    <button class="btn" id="btnPart2" onclick="goToSection(2)" aria-describedby="btnPart2-hint" disabled>
       Continue
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
     </button>
+    <span class="ready-hint" id="btnPart2-hint">Answer both questions (at least 6 characters each) to continue.</span>
   </div>
 </section>
 
@@ -554,10 +558,11 @@
   </div>
 
   <div class="btn-row">
-    <button class="btn" id="btnFinish" onclick="finishActivity()" disabled>
+    <button class="btn" id="btnFinish" onclick="finishActivity()" aria-describedby="btnFinish-hint" disabled>
       Finish activity
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12l5 5L20 7"/></svg>
     </button>
+    <span class="ready-hint" id="btnFinish-hint">Answer the check for understanding and write your reflection (at least 6 characters) to finish.</span>
   </div>
 </section>
 
@@ -588,6 +593,13 @@
     const a = document.getElementById('q1a').value.trim().length > 5;
     const b = document.getElementById('q1b').value.trim().length > 5;
     document.getElementById('btnPart1').disabled = !(a && b);
+    document.getElementById('btnPart1-hint').hidden = a && b;
+  }
+
+  // Clear, then set text after a short delay so screen readers announce it (even if repeated).
+  function announce(el, text) {
+    el.textContent = '';
+    setTimeout(() => { el.textContent = text; }, 100);
   }
 
   function formatIncome(n) { return '$' + n.toLocaleString('en-US'); }
@@ -597,6 +609,7 @@
     document.getElementById('q1a').disabled = true;
     document.getElementById('q1b').disabled = true;
     document.getElementById('btnPart1').disabled = true;
+    document.getElementById('btnPart1-hint').hidden = true;
 
     // Mark each person as above or below the threshold: color, outline, and a text tag
     ['econ1', 'econ2'].forEach(id => {
@@ -631,6 +644,7 @@
     const a = document.getElementById('q2a').value.trim().length > 5;
     const b = document.getElementById('q2b').value.trim().length > 5;
     document.getElementById('btnPart2').disabled = !(a && b);
+    document.getElementById('btnPart2-hint').hidden = a && b;
   }
 
   function toggleAnswer(id, btn) {
@@ -656,7 +670,8 @@
     cfuDone = true;
 
     const options = document.querySelectorAll('#cfuOptions .cfu-option');
-    options.forEach(o => { o.disabled = true; });
+    // aria-disabled (not disabled) keeps keyboard focus on the chosen answer instead of dropping it to the page
+    options.forEach(o => { o.setAttribute('aria-disabled', 'true'); });
 
     if (isCorrect) {
       btn.classList.add('selected-correct');
@@ -676,10 +691,10 @@
 
     if (isCorrect) {
       fb.className = 'cfu-feedback visible fb-correct';
-      fb.textContent = 'Exactly. Policy A maximizes total units produced, and that\'s efficiency. Policy B guarantees a floor for everyone, and that\'s equity. More of one often means less of the other.';
+      announce(fb, 'Exactly. Policy A maximizes total units produced, and that\'s efficiency. Policy B guarantees a floor for everyone, and that\'s equity. More of one often means less of the other.');
     } else {
       fb.className = 'cfu-feedback visible fb-wrong';
-      fb.textContent = 'Not quite. Efficiency is about total output, and Policy A builds more units overall. Equity is about distribution, and Policy B makes sure no one goes without. These goals usually pull in opposite directions.';
+      announce(fb, 'Not quite. Efficiency is about total output, and Policy A builds more units overall. Equity is about distribution, and Policy B makes sure no one goes without. These goals usually pull in opposite directions.');
     }
 
     checkFinishReady();
@@ -689,6 +704,7 @@
   function checkFinishReady() {
     const hasMeta = document.getElementById('metacog').value.trim().length > 5;
     document.getElementById('btnFinish').disabled = !(cfuDone && hasMeta);
+    document.getElementById('btnFinish-hint').hidden = cfuDone && hasMeta;
   }
 
   // ── Navigation ────────────────────────────────

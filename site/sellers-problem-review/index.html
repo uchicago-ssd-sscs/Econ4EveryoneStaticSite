@@ -58,7 +58,7 @@ body {
 }
 
 :focus-visible { outline: 3px solid var(--lake); outline-offset: 2px; }
-[tabindex="-1"]:focus { outline: none; }
+[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 [tabindex="-1"]:focus-visible { outline: 3px solid var(--lake); outline-offset: 2px; }
 
 /* ---------- Masthead ---------- */
@@ -141,7 +141,7 @@ textarea {
 textarea:disabled { background: var(--greystone-tint); border-color: var(--light-greystone); color: var(--black); resize: none; }
 
 .lock-hint { font-size: 0.875rem; font-weight: 600; color: var(--maroon); margin: 0 0 12px; }
-.lock-hint:empty { display: none; }
+.lock-hint:empty { margin: 0; }
 
 .btn-row { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .primary-btn, .reveal-btn, .make-btn, .pick-btn {
@@ -412,10 +412,11 @@ var RECAP_REQUIRED = true;
     };
   }
 
-  function textarea(id, label, placeholder, disabled) {
-    return '<textarea id="' + id + '" data-fk="' + id + '" aria-label="' + esc(label) + '" placeholder="' + esc(placeholder) + '"' +
+  /* descId: id of the question text; quiet: hint is not itself a live region (announced via #live instead) */
+  function textarea(id, label, placeholder, disabled, descId, quiet) {
+    return '<textarea id="' + id + '" data-fk="' + id + '" aria-label="' + esc(label) + '" aria-describedby="' + (descId ? descId + ' ' : '') + 'hint-' + id + '" placeholder="' + esc(placeholder) + '"' +
       (disabled ? ' disabled' : '') + '>' + esc(texts[id] || '') + '</textarea>' +
-      '<p class="lock-hint" id="hint-' + id + '" role="alert"></p>';
+      '<p class="lock-hint" id="hint-' + id + '"' + (quiet ? '' : ' role="alert"') + '></p>';
   }
   function chips(vals, keyIdx, fmtFn, label) {
     var h = '<div class="chip-row">', i;
@@ -468,7 +469,7 @@ var RECAP_REQUIRED = true;
       if (X.mc[i] < X.mc[minI]) minI = i;
     }
     for (i = 0; i < X.add.length; i++) {
-      rows += '<tr><th scope="row">Worker ' + (i + 1) + '</th><td' + (i === maxI ? ' class="key"' : '') + '>+' + X.add[i] + '</td><td' + (i === minI ? ' class="key"' : '') + '>' + fmt(X.mc[i]) + '</td></tr>';
+      rows += '<tr><th scope="row">Worker ' + (i + 1) + '</th><td' + (i === maxI ? ' class="key"' : '') + '>+' + X.add[i] + (i === maxI ? '<span class="visually-hidden"> (highest)</span>' : '') + '</td><td' + (i === minI ? ' class="key"' : '') + '>' + fmt(X.mc[i]) + (i === minI ? '<span class="visually-hidden"> (lowest)</span>' : '') + '</td></tr>';
     }
     return tw(label) + '<table><caption class="visually-hidden">' + label + '</caption><thead><tr><th scope="col">Worker</th><th scope="col">' + mpHead + '</th><th scope="col">' + mcHead + '</th></tr></thead><tbody>' + rows +
       '</tbody><tfoot><tr><th scope="row">Pattern</th><td>Rises, then falls</td><td>Falls, then rises</td></tr></tfoot></table></div>';
@@ -529,8 +530,8 @@ var RECAP_REQUIRED = true;
       h += '<div class="lock-card p' + r.part + '">' +
         '<span class="part-tag p' + r.part + '"><strong>Part ' + (r.part + 1) + '</strong> ' + PARTS[r.part] + '</span>' +
         '<h3>' + r.title + '</h3>' +
-        '<p class="lock-sub">' + r.prompt + '</p>' +
-        textarea(id, 'Your answer for ' + PARTS[r.part], 'Write your answer here\u2026', rev);
+        '<p class="lock-sub" id="pr-' + id + '">' + r.prompt + '</p>' +
+        textarea(id, 'Your answer for ' + PARTS[r.part], 'Write your answer here\u2026', rev, 'pr-' + id);
       if (!rev) {
         h += '<div class="btn-row"><button class="reveal-btn" type="button" data-act="recap-reveal" data-i="' + i + '" data-fk="rb-' + i + '">Show the model response</button></div>';
       } else {
@@ -601,9 +602,9 @@ var RECAP_REQUIRED = true;
       (m.hired >= 6 ? 'All six workers hired' : 'Hire worker ' + (m.hired + 1)) + '</button></div></div>';
 
     if (m.hired >= 6) {
-      h += '<div class="lock-card p0"><span class="part-tag p0"><strong>Part 1</strong> Production</span><h3>Spot the turning point</h3>' +
+      h += '<div class="lock-card p0"><span class="part-tag p0"><strong>Part 1</strong> Production</span><h3 id="dmr-head" tabindex="-1">Spot the turning point</h3>' +
         '<p class="lock-sub">Which worker is the <strong>first</strong> to add fewer mugs than the worker before?</p>' +
-        '<div class="pick-row" role="group" aria-label="Which worker first adds fewer mugs than the worker before">';
+        '<div class="pick-row" role="group" aria-label="Which worker first adds fewer mugs than the worker before" aria-describedby="hint-dmr">';
       for (i = 2; i <= 6; i++) {
         h += '<button class="pick-btn' + (m.dmrPick === i ? ' selected' : '') + '" type="button" data-act="dmr-pick" data-v="' + i + '" data-fk="dp-' + i +
           '" aria-pressed="' + (m.dmrPick === i) + '"' + (m.dmrDone ? ' disabled' : '') + '>Worker ' + i + '</button>';
@@ -657,7 +658,7 @@ var RECAP_REQUIRED = true;
       var dev = { q: MD.units.length }, devP = profitAt(MD, MUG.price, dev.q), irisP = best5.profit;
       h += '<div class="lock-card p2"><span class="part-tag p2"><strong>Part 3</strong> Revenue and profit</span><h3>The revenue trap</h3>' +
         '<p class="lock-sub">Dev runs a rival studio with the same costs and the same $' + MUG.price + ' price. Dev has one rule, <strong>make as many mugs as possible to keep revenue climbing.</strong> Iris uses the rule you just practiced, which is to make the next mug only if it is worth making. Who ends the day with more <strong>profit</strong>?</p>' +
-        '<div class="pick-row" role="group" aria-label="Who earns more profit">';
+        '<div class="pick-row" role="group" aria-label="Who earns more profit" aria-describedby="hint-trap">';
       [['dev', 'Dev, the revenue chaser'], ['iris', 'Iris, the marginal thinker'], ['same', 'They earn the same']].forEach(function (o) {
         h += '<button class="pick-btn' + (m.trap.pick === o[0] ? ' selected' : '') + '" type="button" data-act="trap-pick" data-v="' + o[0] + '" data-fk="tp-' + o[0] +
           '" aria-pressed="' + (m.trap.pick === o[0]) + '"' + (m.trap.revealed ? ' disabled' : '') + '>' + o[1] + '</button>';
@@ -682,8 +683,8 @@ var RECAP_REQUIRED = true;
         for (i = best5.q; i < dev.q; i++) { extraRev += MUG.price; extraCost += MD.units[i].mc; extraList.push(fmt(MD.units[i].mc)); }
         h += '<div class="feedback note"><p>' + msg + ' Look at the extra mugs Dev made beyond ' + best5.q + ' (mugs ' + (best5.q + 1) + ' through ' + dev.q + '). They added ' + fmt(extraRev) +
           ' of revenue but cost ' + fmt(extraCost) + ' to make (' + extraList.join(', ') + '), which is why profit fell.</p></div>';
-        h += '<div style="margin-top:14px;"><p class="lock-sub">Dev\'s revenue went up with every mug. Why is that not a good reason to make all ' + dev.q + '?</p>' +
-          textarea('trap-q', 'Your answer about why revenue is not the goal', 'Write your answer here\u2026', m.trap.qDone);
+        h += '<div style="margin-top:14px;"><p class="lock-sub" id="pr-trap-q">Dev\'s revenue went up with every mug. Why is that not a good reason to make all ' + dev.q + '?</p>' +
+          textarea('trap-q', 'Your answer about why revenue is not the goal', 'Write your answer here\u2026', m.trap.qDone, 'pr-trap-q');
         if (!m.trap.qDone) {
           h += '<div class="btn-row"><button class="reveal-btn" type="button" data-act="trap-q-reveal" data-fk="trap-q-reveal">Show the model response</button></div>';
         } else {
@@ -727,7 +728,7 @@ var RECAP_REQUIRED = true;
       for (i = 0; i < SUM.length; i++) {
         h += '<span class="part-tag ' + (SUM[i].cls === 'p3' ? 'p2' : SUM[i].cls) + '">' + SUM[i].title + '</span>' +
           '<p class="lock-sub" style="margin-bottom:6px;">' + SUM[i].prompt + '</p>' +
-          textarea('sum-' + i, SUM[i].title + '. ' + SUM[i].prompt, 'Write one or two sentences\u2026', false);
+          textarea('sum-' + i, SUM[i].title + '. ' + SUM[i].prompt, 'Write one or two sentences\u2026', false, null, true);
       }
       h += '<div class="btn-row"><button class="primary-btn" type="button" data-act="sum-build" data-fk="sum-build">Build my summary card</button></div></div>';
     } else {
@@ -766,7 +767,7 @@ var RECAP_REQUIRED = true;
     }
     for (i = 0; i < 3; i++) {
       cls = 't-chip p' + i + (doneAll ? ' done' : (active.indexOf(i) > -1 ? ' active' : (i < active[0] ? ' done' : '')));
-      h += '<span class="' + cls + '"' + (cls.indexOf('active') > -1 ? ' aria-current="step"' : '') + '><span class="dot" aria-hidden="true"></span><span><strong>Part ' + (i + 1) + '</strong> ' + PARTS[i] + '</span>' + (cls.indexOf('done') > -1 ? '<span aria-label="done"> \u2713</span>' : '') + '</span>';
+      h += '<span class="' + cls + '"' + (cls.indexOf('active') > -1 ? ' aria-current="step"' : '') + '><span class="dot" aria-hidden="true"></span><span><strong>Part ' + (i + 1) + '</strong> ' + PARTS[i] + '</span>' + (cls.indexOf('done') > -1 ? '<span class="visually-hidden">, done</span><span aria-hidden="true"> \u2713</span>' : '') + '</span>';
     }
     $('tracker').innerHTML = h;
     $('stage-label').textContent = stage;
@@ -786,12 +787,24 @@ var RECAP_REQUIRED = true;
     reportHeight();
   }
 
+  /* Clear, then set, so identical repeat messages are re-announced */
+  function announce(el, msg) {
+    if (typeof el === 'string') el = $(el);
+    if (!el) return;
+    el.textContent = '';
+    setTimeout(function () { el.textContent = msg; }, 100);
+  }
   function needText(id) {
-    var t = (texts[id] || '').trim();
-    if (t.length < MIN_LEN) { var hint = $('hint-' + id); if (hint) hint.textContent = 'Add a quick answer first, even one sentence.'; return false; }
+    var t = (texts[id] || '').trim(), ta = $(id);
+    if (t.length < MIN_LEN) {
+      if (ta) ta.setAttribute('aria-invalid', 'true');
+      announce('hint-' + id, 'Add a quick answer first, even one sentence.');
+      return false;
+    }
+    if (ta) ta.removeAttribute('aria-invalid');
     return true;
   }
-  function showHint(id, msg) { var h = $(id); if (h) h.textContent = msg; }
+  function showHint(id, msg) { announce(id, msg); }
 
   /* ---------- PDF download (no libraries) ---------- */
   function pdfSafe(str) {
@@ -881,28 +894,31 @@ var RECAP_REQUIRED = true;
       a.href = url; a.download = 'My-Sellers-Problem-Summary.pdf'; a.style.display = 'none';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
-      status.textContent = 'Your PDF should start downloading. If nothing happens, downloads may be blocked here. Use "Copy my summary" instead.';
+      announce(status, 'Your PDF should start downloading. If nothing happens, downloads may be blocked here. Use "Copy card" instead.');
     } catch (err) {
-      status.textContent = 'Downloading is not available here. Use "Copy my summary" instead.';
+      announce(status, 'Downloading is not available here. Use "Copy card" instead.');
     }
   }
 
   /* ---------- Copy ---------- */
   function copySummary() {
     var text = summaryText(), status = $('copy-status');
-    function ok() { status.textContent = 'Copied. You can paste it anywhere you like.'; $('copy-fallback').innerHTML = ''; }
+    function ok() { announce(status, 'Copied. You can paste it anywhere you like.'); $('copy-fallback').innerHTML = ''; }
     function manual() {
-      status.textContent = 'Your browser blocked automatic copying here.';
+      announce(status, 'Your browser blocked automatic copying here.');
       $('copy-fallback').innerHTML = '<div class="copy-fallback"><p>Select all of the text below and copy it yourself.</p><textarea id="manual-copy" aria-label="Summary text to copy" readonly>' + esc(text) + '</textarea></div>';
       var ta = $('manual-copy'); if (ta) { ta.focus(); ta.select(); }
     }
     function legacy() {
+      var prevFocus = document.activeElement;
       try {
         var ta = document.createElement('textarea');
         ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
         document.body.appendChild(ta); ta.select();
         var done = document.execCommand && document.execCommand('copy');
         document.body.removeChild(ta);
+        // Selecting the temporary textarea moved focus; put it back on the Copy button
+        if (prevFocus && prevFocus.focus && prevFocus.isConnected) prevFocus.focus();
         if (done) ok(); else manual();
       } catch (e) { manual(); }
     }
@@ -917,7 +933,7 @@ var RECAP_REQUIRED = true;
     if (t && t.tagName === 'TEXTAREA' && t.id) {
       texts[t.id] = t.value;
       var hh = $('hint-' + t.id);
-      if (hh && t.value.trim().length >= MIN_LEN) hh.textContent = '';
+      if (hh && t.value.trim().length >= MIN_LEN) { hh.textContent = ''; t.removeAttribute('aria-invalid'); }
     }
   });
 
@@ -935,7 +951,13 @@ var RECAP_REQUIRED = true;
         break;
       case 'recap-continue': S.recap.finished = true; focusAfter = 'mug-head'; break;
       case 'recap-skip': S.recap.finished = true; focusAfter = 'mug-head'; break;
-      case 'hire': if (m.hired < 6) { m.hired++; liveMsg = 'Worker ' + m.hired + ' hired. This worker added ' + pluralN(MD.add[m.hired - 1], 'mug', 'mugs') + ', and ' + pluralN(MUG.total[m.hired], 'mug', 'mugs') + ' are made in all.'; } break;
+      case 'hire':
+        if (m.hired < 6) {
+          m.hired++; liveMsg = 'Worker ' + m.hired + ' hired. This worker added ' + pluralN(MD.add[m.hired - 1], 'mug', 'mugs') + ', and ' + pluralN(MUG.total[m.hired], 'mug', 'mugs') + ' are made in all.';
+          // The hire button disables itself after worker 6; move focus to the newly revealed question
+          if (m.hired >= 6) focusAfter = 'dmr-head';
+        }
+        break;
       case 'dmr-pick': if (!m.dmrDone) m.dmrPick = parseInt(v, 10); break;
       case 'dmr-check':
         if (m.dmrPick === null) { showHint('hint-dmr', 'Pick a worker first.'); return; }
@@ -945,6 +967,10 @@ var RECAP_REQUIRED = true;
         if (!L.stopped) {
           L.g++;
           if (L.g >= MD.groups.length) { L.stopped = true; L.stopQ = MD.groups[L.g - 1].to; focusAfter = 'fb-ladder'; }
+          else {
+            liveMsg = rng(MD.groups[L.g - 1]) + ' made. Next, ' + rng(MD.groups[L.g], true) + '. Extra cost of each mug ' + fmt(MD.groups[L.g].mc) +
+              ', price of each mug ' + fmt(MUG.price) + '.';
+          }
         }
         break;
       case 'ladder-stop':
@@ -959,8 +985,14 @@ var RECAP_REQUIRED = true;
         m.trap.qDone = true; focusAfter = 'ans-trap'; break;
       case 'sum-build':
         var okAll = true, k;
-        for (k = 0; k < SUM.length; k++) { if (!needText('sum-' + k)) okAll = false; }
-        if (!okAll) return;
+        var missing = [], firstEmpty = null;
+        for (k = 0; k < SUM.length; k++) { if (!needText('sum-' + k)) { okAll = false; missing.push(SUM[k].title); if (!firstEmpty) firstEmpty = 'sum-' + k; } }
+        if (!okAll) {
+          // Field hints are not live here; one combined message, then focus the first empty prompt
+          announce('live', (missing.length === 1 ? 'One prompt still needs an answer: ' : missing.length + ' prompts still need an answer: ') + missing.join(', ') + '.');
+          if ($(firstEmpty)) $(firstEmpty).focus();
+          return;
+        }
         S.summary.built = true; focusAfter = 'compare-panel'; break;
       case 'sum-copy': copySummary(); return;
       case 'sum-pdf': downloadPdf(); return;
@@ -968,7 +1000,7 @@ var RECAP_REQUIRED = true;
       default: return;
     }
     renderAll();
-    if (liveMsg) { $('live').textContent = liveMsg; }
+    if (liveMsg) { announce('live', liveMsg); }
     if (focusAfter && $(focusAfter) && $(focusAfter).focus) { $(focusAfter).focus(); }
     if (act === 'restart') { try { window.scrollTo(0, 0); } catch (err) {} }
   });

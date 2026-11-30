@@ -47,7 +47,7 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
   :focus-visible { outline: 3px solid var(--lake); outline-offset: 2px; }
-  [tabindex="-1"]:focus { outline: none; }
+  [tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 
   /* Header */
   .brand-logo { display: block; width: 300px; max-width: 100%; height: auto; margin-left: -20px; margin-bottom: 1rem; }
@@ -165,10 +165,11 @@
   textarea:disabled { background: var(--light-greystone); color: var(--black); }
   textarea::placeholder { color: var(--dark-greystone); opacity: 1; }
 
-  .lock-hint { font-size: 13px; font-weight: 700; color: var(--maroon); margin: -2px 0 10px; display: none; }
-  .lock-hint.show { display: block; }
+  .lock-hint { font-size: 13px; font-weight: 700; color: var(--maroon); margin: -2px 0 10px; }
+  .lock-hint:empty { margin: 0; }
 
   .btn-row { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+  .reveal-note { font-size: 13px; color: var(--dark-greystone); text-align: right; margin-top: 8px; }
 
   .primary-btn, .reveal-btn, .reset-btn {
     display: inline-flex; align-items: center; gap: 8px;
@@ -323,6 +324,7 @@
   </header>
 
   <main id="main">
+  <div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
 
   <p class="section-label">Scenario</p>
   <div class="card bg-warm" style="margin-bottom:1.5rem;">
@@ -365,19 +367,20 @@
   <div class="lock-card">
     <h2>Lock in the group's decision</h2>
     <label class="lock-sub" for="reasoning">Before you see the full math, commit to an answer. Which option should Ava, Ben, Carlos, and Dana choose, and why?</label>
-    <textarea id="reasoning" placeholder="e.g., I think this option makes sense because…"></textarea>
-    <p class="lock-hint" id="lock-hint" role="alert">Pick an option above and add a quick reason before locking in.</p>
+    <textarea id="reasoning" placeholder="e.g., I think this option makes sense because…" aria-describedby="lock-hint"></textarea>
+    <p class="lock-hint" id="lock-hint" role="alert"></p>
     <div class="locked-summary" id="locked-summary" role="status"></div>
     <div class="btn-row">
-      <button class="reveal-btn" id="reveal-btn" onclick="revealComparison()" disabled>
+      <button class="reveal-btn" id="reveal-btn" onclick="revealComparison()" disabled aria-describedby="reveal-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
         Reveal the full math
       </button>
       <button class="primary-btn" id="lock-btn" onclick="lockIn()">Lock in this plan</button>
     </div>
+    <p class="reveal-note" id="reveal-note">Pick an option and lock in your plan to unlock "Reveal the full math."</p>
   </div>
 
-  <div class="compare-wrap" id="compare-wrap" role="region" aria-label="Comparison of the two plans" tabindex="-1">
+  <div class="compare-wrap" id="compare-wrap" role="region" aria-label="Comparison of the two plans" aria-describedby="compare-note" tabindex="-1">
     <div class="compare-grid">
       <div class="compare-card" id="card-opt1">
         <div class="opt-label">Option 1</div>
@@ -455,18 +458,32 @@ function selectOption(n) {
   document.getElementById('opt2-card').classList.toggle('selected', n === 2);
   document.getElementById('opt1-card').setAttribute('aria-pressed', n === 1);
   document.getElementById('opt2-card').setAttribute('aria-pressed', n === 2);
-  document.getElementById('lock-hint').classList.remove('show');
+  document.getElementById('lock-hint').textContent = '';
+}
+
+/* Clear, then set, so identical repeat messages are re-announced */
+function announce(el, msg) {
+  if (typeof el === 'string') el = document.getElementById(el);
+  el.textContent = '';
+  setTimeout(function () { el.textContent = msg; }, 100);
 }
 
 function lockIn() {
   const reasoning = document.getElementById('reasoning').value.trim();
   const hint = document.getElementById('lock-hint');
+  const ta = document.getElementById('reasoning');
 
   if (!selected || reasoning.length < 8) {
-    hint.classList.add('show');
+    const msg = !selected && reasoning.length < 8 ? 'Pick an option above and add a quick reason before locking in.'
+      : !selected ? 'Pick an option above before locking in.'
+      : 'Add a quick reason, at least a few words, before locking in.';
+    if (reasoning.length < 8) ta.setAttribute('aria-invalid', 'true'); else ta.removeAttribute('aria-invalid');
+    announce(hint, msg);
     return;
   }
-  hint.classList.remove('show');
+  hint.textContent = '';
+  ta.removeAttribute('aria-invalid');
+  document.getElementById('reveal-note').hidden = true;
 
   locked = { choice: selected, reasoning: reasoning };
 
@@ -483,12 +500,15 @@ function lockIn() {
   const optName = selected === 1 ? 'Option 1, Work Alone' : 'Option 2, Specialize and Trade';
   const summary = document.getElementById('locked-summary');
   summary.classList.add('show');
-  // Built with text nodes so learner text is never parsed as HTML
+  // Built with text nodes so learner text is never parsed as HTML.
+  // Filled after a short delay so the status region is already visible when its text arrives.
   summary.textContent = '';
-  const lead = document.createElement('strong');
-  lead.textContent = 'Locked in.';
-  summary.appendChild(lead);
-  summary.appendChild(document.createTextNode(' ' + optName + '. Your reason was "' + reasoning + '".'));
+  setTimeout(function () {
+    const lead = document.createElement('strong');
+    lead.textContent = 'Locked in.';
+    summary.appendChild(lead);
+    summary.appendChild(document.createTextNode(' ' + optName + '. Your reason was "' + reasoning + '".'));
+  }, 100);
   revealBtn.focus();
 }
 
@@ -586,6 +606,7 @@ function reveal(i) {
   if (Object.keys(revealed).length === questions.length) {
     document.getElementById('score-bar').classList.add('visible');
     document.getElementById('score-num').textContent = questions.length + ' / ' + questions.length;
+    announce('sr-live', 'All ' + questions.length + ' of ' + questions.length + ' questions completed.');
   }
 }
 
@@ -608,7 +629,9 @@ function resetAll() {
   reasoning.disabled = false;
   reasoning.value = '';
 
-  document.getElementById('lock-hint').classList.remove('show');
+  document.getElementById('lock-hint').textContent = '';
+  reasoning.removeAttribute('aria-invalid');
+  document.getElementById('reveal-note').hidden = false;
   document.getElementById('lock-btn').disabled = false;
   document.getElementById('reveal-btn').disabled = true;
   document.getElementById('reveal-btn').classList.remove('ready');

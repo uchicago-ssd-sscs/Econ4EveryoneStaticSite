@@ -1,4 +1,12 @@
-"""Extract each activity zip's index.html into site/<slug>/ and build site/index.html from the manifests."""
+"""Extract each activity zip's index.html into site/<slug>/ and build site/index.html from the manifests.
+
+usage: python3 -I build_site.py <folder-with-zips> [--replace <slug> ...]
+
+Pages in site/ may have been edited after extraction (e.g. the accessibility fixes), so an
+existing page is never overwritten automatically. sources.json records which zip each page came
+from. If a researcher sends an updated zip, the script warns and leaves the page alone; pass
+--replace <slug> to take the new zip, then re-apply any local fixes to the new page.
+"""
 import hashlib
 import html
 import json
@@ -8,7 +16,16 @@ import zipfile
 from pathlib import Path
 
 src = Path(sys.argv[1])
+replace = set()
+args = sys.argv[2:]
+while args:
+    if args[0] == "--replace" and len(args) > 1:
+        replace.add(args[1]); args = args[2:]
+    else:
+        raise SystemExit(f"unknown argument: {args[0]}")
 out = src / "site"
+record_file = src / "sources.json"
+record = json.loads(record_file.read_text()) if record_file.exists() else {}
 SKIP = {"closed-for-the-holiday.zip"}  # superseded by closed-for-the-holiday-coursera-plugin.zip (v1.1.0)
 
 
@@ -47,14 +64,27 @@ for z in sorted(src.glob("*.zip")):
     slug = slugify(z.name)
     dest = out / slug
     dest.mkdir(exist_ok=True)
+    page_file = dest / "index.html"
+    known = record.get(slug, {}).get("zip_md5")
+    if not page_file.exists() or slug in replace:
+        action = "extracted"
+    elif known is None:
+        action = "kept"  # page predates sources.json; assume it came from this zip
+    elif known == digest:
+        action = "kept"
+    else:
+        action = "CHANGED"
     with zipfile.ZipFile(z) as zf:
-        (dest / "index.html").write_bytes(add_noindex(zf.read("index.html"), z.name))
+        if action == "extracted":
+            page_file.write_bytes(add_noindex(zf.read("index.html"), z.name))
+        if action != "CHANGED":
+            record[slug] = {"zip": z.name, "zip_md5": digest}
         # manifest.json is Coursera-only metadata (and includes the maintainer's email), so it's
         # read for the index card but not published.
         m = json.loads(zf.read("manifest.json").decode("utf-8"))
     entries.append({"slug": slug, "name": m.get("name", slug),
                     "description": m.get("description", ""), "version": m.get("version", ""),
-                    "source": z.name})
+                    "source": z.name, "action": action})
 
 entries.sort(key=lambda e: re.sub(r"^the\s+", "", e["name"].lower()))
 
@@ -118,5 +148,15 @@ page = f"""<!DOCTYPE html>
 </html>
 """
 (out / "index.html").write_text(page, encoding="utf-8")
+record_file.write_text(json.dumps(dict(sorted(record.items())), indent=2) + "\n")
 for e in entries:
-    print(f"{e['slug']:45} <- {e['source']}")
+    print(f"{e['action']:9} {e['slug']:40} <- {e['source']}")
+changed = [e for e in entries if e["action"] == "CHANGED"]
+for e in changed:
+    print(f"\nWARNING: {e['source']} differs from the zip site/{e['slug']}/ was built from.\n"
+          f"  The page was left unchanged so local edits (accessibility fixes) aren't lost.\n"
+          f"  To use the new version: python3 -I build_site.py {sys.argv[1]} --replace {e['slug']}\n"
+          f"  then re-apply the fixes (git diff the page against the previous commit).")
+unknown = replace - {e["slug"] for e in entries}
+if unknown:
+    raise SystemExit(f"--replace: no such activity: {', '.join(sorted(unknown))}")

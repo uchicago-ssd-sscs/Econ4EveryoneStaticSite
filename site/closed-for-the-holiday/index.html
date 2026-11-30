@@ -107,7 +107,11 @@
 
   .step-card { background: var(--white); border: 2px solid var(--light-greystone); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
   .step-card h3 { font-size: 18px; font-weight: 700; color: var(--maroon); margin-bottom: 6px; }
-  .step-card.locked-off { opacity: 0.55; pointer-events: none; }
+  .step-card.locked-off { filter: grayscale(1); pointer-events: none; }
+  .locked-note { display: none; font-size: 14px; font-weight: 700; color: var(--black); margin: 0 0 10px; }
+  .step-card.locked-off .locked-note { display: block; }
+  [tabindex="-1"]:focus { outline: 3px solid var(--lake); outline-offset: 2px; }
+  .hero h1[tabindex="-1"]:focus { outline-color: var(--white); }
   .sub { font-size: 15px; margin-bottom: 12px; }
 
   textarea {
@@ -153,8 +157,8 @@
   .primary-btn:disabled, .reveal-btn:disabled { background: var(--light-greystone); border-color: var(--light-greystone); color: var(--dark-greystone); cursor: not-allowed; }
   .reveal-btn svg { width: 16px; height: 16px; }
 
-  .fb-line { font-size: 14px; font-weight: 700; margin: 0 0 10px; display: none; }
-  .fb-line.show { display: block; }
+  .fb-line { font-size: 14px; font-weight: 700; margin: 0 0 10px; display: block; }
+  .fb-line:empty { margin: 0; }
   .fb-line.no { color: var(--maroon); }
   .fb-line.ok { color: var(--dark-lake); }
   .fb-line.ok::before { content: "\2713\00a0" / ""; }
@@ -210,8 +214,8 @@
   .opt.selected .o-amt { color: var(--white); }
   .opt.selected::before { content: "\2713\00a0" / ""; font-weight: 700; }
 
-  .lock-hint { font-size: 14px; font-weight: 700; color: var(--maroon); margin: -4px 0 10px; display: none; }
-  .lock-hint.show { display: block; }
+  .lock-hint { font-size: 14px; font-weight: 700; color: var(--maroon); margin: -4px 0 10px; display: block; }
+  .lock-hint:empty { margin: 0; }
   .locked-summary { display: none; background: var(--light-greystone); border-left: 6px solid var(--maroon); padding: 0.75rem 1rem; margin-bottom: 12px; font-size: 15px; overflow-wrap: anywhere; }
   .locked-summary.show { display: block; }
 
@@ -227,6 +231,8 @@
     font-family: var(--font);
     color: var(--black);
     cursor: pointer;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .day.closed { background: var(--light-greystone); border: 2px dashed var(--dark-greystone); }
@@ -296,10 +302,12 @@
   .seg button.right::before { content: "\2713\00a0" / ""; }
   .seg button.wrong { border: 4px solid var(--maroon); padding: calc(0.5rem - 2px) calc(0.9rem - 2px); }
   .seg button.wrong:hover:not(:disabled) { border-color: var(--maroon); background: var(--white); }
-  .seg button:disabled { cursor: default; }
+  .seg button:disabled, .seg button[aria-disabled="true"] { cursor: default; }
+  .seg button.wrong[aria-disabled="true"]:hover { background: var(--white); }
+  .seg button.right[aria-disabled="true"]:hover { background: var(--dark-lake); border-color: var(--dark-lake); }
 
-  .n-fb { width: 100%; font-size: 14px; font-weight: 700; display: none; }
-  .n-fb.show { display: block; }
+  .n-fb { width: 100%; font-size: 14px; font-weight: 700; display: block; }
+  .n-fb:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
   .n-fb.ok { color: var(--dark-lake); }
   .n-fb.no { color: var(--maroon); }
 
@@ -343,7 +351,7 @@
 
   @media (max-width: 700px) {
     h1 { font-size: 26px; }
-    .days { grid-template-columns: repeat(4, 1fr); }
+    .days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .week-stats { grid-template-columns: 1fr 1fr; }
     .term-grid { grid-template-columns: 1fr; }
     .cell-in { width: 64px; }
@@ -357,6 +365,7 @@
     .scroll-hint { display: block; }
     .closing { padding-right: 1.5rem; }
     .score-bar { flex-wrap: wrap; }
+    .days { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -374,7 +383,7 @@
 
   <div class="hero">
     <div class="activity-label">Economics, The Seller's Problem</div>
-    <h1>Closed for the Holiday</h1>
+    <h1 id="page-title" tabindex="-1">Closed for the Holiday</h1>
     <p class="subtitle">In order to better understand the short run and its relationship to costs, we'll look at what a week off costs a business owner.</p>
   </div>
 
@@ -403,7 +412,7 @@
     </div>
     <p class="fb-line" id="table-fb" role="status"></p>
     <div class="btn-row"><button class="primary-btn" id="check-btn" type="button">Check my table</button></div>
-    <div class="note-box" id="table-note" role="status"></div>
+    <div class="note-box" id="table-note" tabindex="-1"></div>
   </div>
 
   <div id="vac-section" class="hidden">
@@ -411,19 +420,20 @@
     <div class="step-card" id="predict-card">
       <h3>Make a prediction</h3>
       <p class="sub">This year the factory will be closed for the whole week, with no workers and no Fluxurons made. What will the owner's bills add up to for that week?</p>
-      <div class="opt-list" id="opt-list" role="group" aria-label="Choose an amount">
+      <div class="opt-list" id="opt-list" role="group" aria-label="Choose an amount" aria-describedby="lock-hint">
         <button class="opt" type="button" data-k="a" aria-pressed="false"><span class="o-amt">$0</span><span class="o-txt">The factory makes nothing all week, so there is nothing to pay.</span></button>
         <button class="opt" type="button" data-k="b" aria-pressed="false"><span class="o-amt">$777</span><span class="o-txt">The owner owes the equipment bills for each of the 7 days.</span></button>
         <button class="opt" type="button" data-k="c" aria-pressed="false"><span class="o-amt">$111</span><span class="o-txt">The equipment bills are charged only once for the whole week, not once for each day.</span></button>
       </div>
-      <textarea id="reasoning" placeholder="In a sentence, why did you choose that amount?" aria-label="Reason for your prediction"></textarea>
-      <p class="lock-hint" id="lock-hint" role="status" aria-live="polite">Pick an amount and add a quick reason before locking in.</p>
-      <div class="locked-summary" id="locked-summary" role="status"></div>
+      <textarea id="reasoning" placeholder="In a sentence, why did you choose that amount?" aria-label="Reason for your prediction" aria-describedby="lock-hint"></textarea>
+      <p class="lock-hint" id="lock-hint" role="status" aria-live="polite"></p>
+      <div class="locked-summary" id="locked-summary" tabindex="-1"></div>
       <div class="btn-row"><button class="primary-btn" id="lock-btn" type="button">Lock in my prediction</button></div>
     </div>
 
-    <div class="step-card locked-off" id="cal-card">
+    <div class="step-card locked-off" id="cal-card" inert>
       <h3>Plan the week</h3>
+      <p class="locked-note">Locked. Lock in your prediction above to use this step.</p>
       <p class="sub">On a typical day, 3 workers are on the job and the factory produces 21 Fluxurons. The following set of buttons will guide you through the costs that the firm faces when they are producing or are closed. Click a day to switch it between open and closed. Close all 7 days, then reopen a few and watch what changes and what does not. Then read the brief summary below.</p>
       <div class="key" aria-hidden="true"><span class="k-fix">Fixed costs</span><span class="k-var">Variable costs</span></div>
       <div class="days" id="days" role="group" aria-label="The seven days of the vacation week"></div>
@@ -438,7 +448,7 @@
         <div class="wstat"><div class="w-t">Fluxurons made</div><div class="w-n" id="w-fl">147</div></div>
       </div>
       <p class="sr-only" id="week-status" role="status" aria-live="polite"></p>
-      <div class="note-box" id="cal-note" role="status"></div>
+      <div class="note-box" id="cal-note" tabindex="-1"></div>
     </div>
   </div>
 
@@ -452,7 +462,7 @@
       <div class="rule-box">For this factory, the long run begins only after both contracts have ended. The machine lease has 7 months left. The workbench contract has about 2 years left.</div>
       <p class="sub">For each action described below, decide whether the owner can do it right now, known as the <em>short run</em>, or must wait till both contracts have expired, known as the <em>long run</em>.</p>
       <div id="sort-list"></div>
-      <div class="note-box" id="sort-note" role="status"></div>
+      <div class="note-box" id="sort-note" tabindex="-1"></div>
     </div>
   </div>
 
@@ -461,7 +471,7 @@
     <h2 class="q-intro-head">Questions</h2>
     <p class="q-intro-sub">Write your answer for each question, then click "Show answer" to check your thinking.</p>
     <div id="questions"></div>
-    <div class="closing" id="closing" role="status">
+    <div class="closing" id="closing">
       <p>The owner can choose how many workers to hire, or none at all, but the equipment bills keep coming until the contracts end. The companies that own the equipment will not give Fluxuron Ltd. a “pass” because it is closing for the week between Christmas and New Year's.</p>
       <p>You have now learned about two types of costs (fixed and variable) and two time frames for thinking about them (short run and long run). In the next lesson, you will look at the other side of the Seller's Problem, where businesses earn <em>revenue</em>.</p>
     </div>
@@ -473,6 +483,8 @@
       </button>
     </div>
   </div>
+
+  <p class="sr-only" id="sr-status" role="status" aria-live="polite"></p>
 
   <footer class="site-footer">
     <p class="footer-line-1">Economics for Everyone (E4E) at the University of Chicago. <em class="activity-name">Closed for the Holiday</em>.</p>
@@ -506,6 +518,12 @@ const SORT_NO = 'Not quite. Think about the contracts. Do they allow this right 
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const money = n => '$' + n;
+// Clear, then set after a short delay so repeated messages are re-announced.
+function announce(el, text) {
+  el.textContent = '';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.textContent = text; }, 100);
+}
 let tableDone = false, choice = null, locked = null, dayOpen = [], allClosedReached = false;
 let sortDone = {}, revealed = {};
 
@@ -539,9 +557,9 @@ function checkTable() {
     if (raw === '') { empty++; inp.removeAttribute('aria-invalid'); return; }
     const n = parseInt(raw, 10);
     if (n === val(+inp.dataset.w, inp.dataset.c)) {
-      inp.classList.remove('wrong'); inp.removeAttribute('aria-invalid'); inp.classList.add('right'); inp.readOnly = true; right++;
+      inp.classList.remove('wrong'); inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby'); inp.classList.add('right'); inp.readOnly = true; right++;
     } else {
-      inp.classList.add('wrong'); inp.setAttribute('aria-invalid', 'true');
+      inp.classList.add('wrong'); inp.setAttribute('aria-invalid', 'true'); inp.setAttribute('aria-describedby', 'table-fb');
       if (!firstWrong) firstWrong = inp.dataset.c;
     }
   });
@@ -549,18 +567,19 @@ function checkTable() {
   if (right === inputs.length) {
     tableDone = true;
     fb.className = 'fb-line show ok';
-    fb.textContent = 'All six cells are correct.';
+    announce(fb, 'All six cells are correct.');
     $('check-btn').disabled = true;
     const note = $('table-note');
     note.textContent = 'Look at the Fixed Costs column. Every row says $111, even the row with 0 workers and 0 Fluxurons. Keep that in mind for the vacation week.';
     note.classList.add('show');
     $('vac-section').classList.remove('hidden');
+    note.focus();
   } else if (empty > 0 && !firstWrong) {
     fb.className = 'fb-line show no';
-    fb.textContent = `${right} of ${inputs.length} correct. Fill in every blank cell, then check again.`;
+    announce(fb, `${right} of ${inputs.length} correct. Fill in every blank cell, then check again.`);
   } else {
     fb.className = 'fb-line show no';
-    fb.textContent = `${right} of ${inputs.length} correct. ` + (firstWrong ? HINT[firstWrong] : '');
+    announce(fb, `${right} of ${inputs.length} correct. ` + (firstWrong ? HINT[firstWrong] : ''));
   }
 }
 $('check-btn').addEventListener('click', checkTable);
@@ -570,13 +589,19 @@ document.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () =>
   if (locked) return;
   choice = b.dataset.k;
   document.querySelectorAll('.opt').forEach(o => { const on = o === b; o.classList.toggle('selected', on); o.setAttribute('aria-pressed', on); });
-  $('lock-hint').classList.remove('show');
+  announce($('lock-hint'), '');
 }));
 
 $('lock-btn').addEventListener('click', () => {
   const reasoning = $('reasoning').value.trim();
-  if (!choice || reasoning.length < 8) { $('lock-hint').classList.add('show'); return; }
-  $('lock-hint').classList.remove('show');
+  if (!choice || reasoning.length < 8) {
+    if (reasoning.length < 8) $('reasoning').setAttribute('aria-invalid', 'true');
+    else $('reasoning').removeAttribute('aria-invalid');
+    announce($('lock-hint'), 'Pick an amount and add a quick reason before locking in.');
+    return;
+  }
+  announce($('lock-hint'), '');
+  $('reasoning').removeAttribute('aria-invalid');
   locked = { choice, reasoning };
   document.querySelectorAll('.opt').forEach(o => o.disabled = true);
   $('reasoning').disabled = true;
@@ -585,6 +610,8 @@ $('lock-btn').addEventListener('click', () => {
   s.classList.add('show');
   s.innerHTML = `<strong>Locked in.</strong> ${OPT_LABEL[choice]} for the vacation week. "${esc(reasoning)}"`;
   $('cal-card').classList.remove('locked-off');
+  $('cal-card').removeAttribute('inert');
+  s.focus();
 });
 
 function buildDays() {
@@ -614,8 +641,6 @@ function renderDays() {
     const el = $('day-' + i);
     el.classList.toggle('open', o);
     el.classList.toggle('closed', !o);
-    el.setAttribute('aria-pressed', o);
-    el.setAttribute('aria-label', `${DAYS[i]}. ${o ? 'Open with 3 workers' : 'Closed'}. Click to switch.`);
     $('dv-' + i).style.height = o ? '49px' : '0px';
     $('dv-' + i).style.borderBottomWidth = o ? '2px' : '0px';
     $('ds-' + i).textContent = o ? 'Open, 3 workers' : 'Closed';
@@ -637,6 +662,7 @@ function renderDays() {
     note.classList.add('show');
     $('run-section').classList.remove('hidden');
     buildSort();
+    note.focus();
   }
 }
 $('close-all').addEventListener('click', () => { dayOpen = dayOpen.map(() => false); renderDays(); });
@@ -664,15 +690,16 @@ function buildSort() {
     if (b.dataset.v === it.a) {
       sortDone[i] = true;
       const row = $('si-' + i);
-      row.querySelectorAll('button').forEach(x => { x.disabled = true; x.classList.remove('wrong'); });
+      row.querySelectorAll('button').forEach(x => { x.setAttribute('aria-disabled', 'true'); x.classList.remove('wrong'); });
       b.classList.add('right');
+      b.insertAdjacentHTML('beforeend', '<span class="sr-only"> (correct)</span>');
       fb.className = 'n-fb show ok';
-      fb.textContent = it.ok + (it.a === 'short' ? ' (Short run)' : ' (Long run)');
+      announce(fb, it.ok + (it.a === 'short' ? ' (Short run)' : ' (Long run)'));
       if (Object.keys(sortDone).length === SORT_ITEMS.length) finishSort();
     } else {
       b.classList.add('wrong');
       fb.className = 'n-fb show no';
-      fb.textContent = SORT_NO;
+      announce(fb, SORT_NO);
     }
   }));
 }
@@ -683,6 +710,7 @@ function finishSort() {
   n.classList.add('show');
   $('q-section').classList.remove('hidden');
   buildQuestions();
+  n.focus();
 }
 
 /* Questions */
@@ -723,13 +751,13 @@ function buildQuestions() {
     card.className = 'q-card';
     card.id = 'qcard-' + i;
     card.innerHTML = `
-      <p class="q-num">${q.num}</p>
-      <p class="q-text">${q.text}</p>
-      <textarea placeholder="Write your answer here..." aria-label="${q.num} response" id="ta-${i}"></textarea>
+      <p class="q-num" id="qnum-${i}">${q.num}</p>
+      <p class="q-text" id="qtext-${i}">${q.text}</p>
+      <textarea placeholder="Write your answer here..." aria-labelledby="qnum-${i} qtext-${i}" id="ta-${i}"></textarea>
       <div class="btn-row"><button class="reveal-btn" type="button" id="btn-${i}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
         Show answer</button></div>
-      <div class="answer-box" id="ans-${i}" style="display:none;"></div>`;
+      <div class="answer-box" id="ans-${i}" tabindex="-1" style="display:none;"></div>`;
     $('questions').appendChild(card);
     $('btn-' + i).addEventListener('click', () => reveal(i));
   });
@@ -745,10 +773,12 @@ function reveal(i) {
   const btn = $('btn-' + i);
   btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="20 6 9 17 4 12"/></svg> Answer shown';
   btn.disabled = true;
+  box.focus();
   if (Object.keys(revealed).length === questions.length) {
     $('closing').classList.add('show');
     $('score-bar').classList.add('visible');
     $('score-num').textContent = questions.length + ' / ' + questions.length;
+    announce($('sr-status'), `All ${questions.length} questions completed.`);
   }
 }
 
@@ -756,11 +786,13 @@ function resetAll() {
   choice = null; locked = null; sortDone = {}; revealed = {};
   buildTable();
   document.querySelectorAll('.opt').forEach(o => { o.disabled = false; o.classList.remove('selected'); o.setAttribute('aria-pressed', 'false'); });
-  $('reasoning').disabled = false; $('reasoning').value = '';
+  $('reasoning').disabled = false; $('reasoning').value = ''; $('reasoning').removeAttribute('aria-invalid');
   $('lock-btn').disabled = false;
-  $('lock-hint').classList.remove('show');
+  $('lock-hint').textContent = '';
   $('locked-summary').classList.remove('show'); $('locked-summary').innerHTML = '';
   $('cal-card').classList.add('locked-off');
+  $('cal-card').setAttribute('inert', '');
+  $('sr-status').textContent = '';
   buildDays();
   $('sort-list').innerHTML = '';
   $('sort-note').classList.remove('show');
@@ -769,6 +801,7 @@ function resetAll() {
   $('score-bar').classList.remove('visible');
   ['vac-section', 'run-section', 'q-section'].forEach(id => $(id).classList.add('hidden'));
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('page-title').focus({ preventScroll: true });
   if (window.reportHeightToCoursera) window.reportHeightToCoursera();
 }
 $('reset-btn').addEventListener('click', resetAll);
