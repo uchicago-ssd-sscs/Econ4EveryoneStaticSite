@@ -51,6 +51,43 @@ def add_noindex(page: bytes, source: str) -> bytes:
     return new
 
 
+# University web standards require an "Accessibility" link to accessibility.uchicago.edu in every
+# site's footer. The link goes inside the activity's existing credit footer (after its last
+# paragraph, so it inherits the footer's styling); pages without a footer get a minimal one.
+# The data attribute marks it so the link is only ever added once.
+A11Y_MARK = b"data-e4e-accessibility-link"
+A11Y_LINK = (b'<p ' + A11Y_MARK + b'><a href="https://accessibility.uchicago.edu/" target="_blank" '
+             b'rel="noopener" style="color:inherit;text-decoration:underline;">Accessibility'
+             b'<span style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;'
+             b'clip:rect(0,0,0,0);white-space:nowrap;border:0;"> (opens in a new tab)</span></a></p>')
+
+
+# Focus ring in the footer's own text color: the pages' default teal ring is ~2:1 on their maroon footers.
+A11Y_STYLE = (b'<style ' + A11Y_MARK + b'>[data-e4e-accessibility-link] a:focus-visible'
+              b'{outline:2px solid currentColor;outline-offset:2px;}</style>')
+
+
+def add_accessibility_link(page: bytes, source: str) -> bytes:
+    if A11Y_MARK in page:
+        return page
+    page, n = re.subn(rb"</head>", A11Y_STYLE + b"\n</head>", page, count=1, flags=re.I)
+    if n != 1:
+        raise SystemExit(f"{source}: no </head> tag found, can't add the Accessibility footer style")
+    footer = re.search(rb"<footer\b[^>]*>(.*?)</footer>", page, re.S | re.I)
+    if footer:
+        inner_start = footer.start(1)
+        last_p = None
+        for last_p in re.finditer(rb"</p>", footer.group(1), re.I):
+            pass
+        at = inner_start + last_p.end() if last_p else footer.end(1)
+        return page[:at] + b"\n    " + A11Y_LINK + page[at:]
+    new, n = re.subn(rb"</body>", b'<footer style="text-align:center;padding:1rem;">' + A11Y_LINK +
+                     b"</footer>\n</body>", page, count=1, flags=re.I)
+    if n != 1:
+        raise SystemExit(f"{source}: no </body> tag found, can't add the Accessibility footer link")
+    return new
+
+
 out.mkdir(exist_ok=True)
 seen_hashes = set()
 entries = []
@@ -77,6 +114,11 @@ for z in sorted(src.glob("*.zip")):
     with zipfile.ZipFile(z) as zf:
         if action == "extracted":
             page_file.write_bytes(add_noindex(zf.read("index.html"), z.name))
+        if action != "CHANGED":
+            current = page_file.read_bytes()
+            linked = add_accessibility_link(current, z.name)
+            if linked != current:
+                page_file.write_bytes(linked)
         if action != "CHANGED":
             record[slug] = {"zip": z.name, "zip_md5": digest}
         # manifest.json is Coursera-only metadata (and includes the maintainer's email), so it's
@@ -132,6 +174,12 @@ page = f"""<!DOCTYPE html>
     .card h2 {{ margin: 0 0 .5rem; font-size: 1.1rem; color: var(--accent); }}
     .card p {{ margin: 0 0 1rem; color: var(--muted); font-size: .95rem; flex: 1; }}
     .meta {{ font-size: .8rem; color: var(--muted); }}
+    footer {{ max-width: 1100px; margin: 0 auto; padding: 1.5rem 1.25rem 2.5rem;
+              border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }}
+    footer a {{ color: var(--accent); }}
+    footer a:focus-visible {{ outline: 2px solid currentColor; outline-offset: 2px; }}
+    .visually-hidden {{ position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+                        clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }}
   </style>
 </head>
 <body>
@@ -144,6 +192,10 @@ page = f"""<!DOCTYPE html>
 {cards}
     </ul>
   </main>
+  <footer>
+    <p>Economics for Everyone (E4E) at the University of Chicago &middot;
+      <a href="https://accessibility.uchicago.edu/" target="_blank" rel="noopener">Accessibility<span class="visually-hidden"> (opens in a new tab)</span></a></p>
+  </footer>
 </body>
 </html>
 """
