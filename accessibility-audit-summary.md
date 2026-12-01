@@ -21,6 +21,12 @@ Visible changes the researchers should approve:
 - **lemonade-stand:** a ✗ on wrong multiple-choice picks.
 - **optimize-your-wardrobe:** the Q1 "Not quite" message names which box is wrong.
 
+Siteimprove (the CDA's scanner) was also run using its open-source engine, Alfa. Its remaining findings are AAA criteria or best-practice rules, not WCAG 2.1 AA requirements:
+- AAA: target size (2.5.5), enhanced contrast (1.4.6), visual presentation (1.4.8)
+- Best practice: no skip link, italic or uppercase paragraphs, heading order
+
+The one exception was "Text not included in an ARIA landmark". That is best practice too, but it was fixed: every page now has a `<main>` landmark containing all its content, and screenshot comparison showed no visual change. The disabled "What's going on?" buttons on who-sets-a-price were also darkened so Siteimprove stops flagging them.
+
 Still needed: a check with a real screen reader (NVDA or VoiceOver). The announcements were verified by inspecting live-region text, not by listening to speech.
 
 These fixes were made to the built pages, not to the original zips. If the activities are updated and re-exported, the fixes need to go into the source versions too.
